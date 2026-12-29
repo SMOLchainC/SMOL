@@ -6,6 +6,7 @@
 #ifndef BITCOIN_CONSENSUS_PARAMS_H
 #define BITCOIN_CONSENSUS_PARAMS_H
 
+#include <consensus/amount.h>
 #include <script/verify_flags.h>
 #include <uint256.h>
 
@@ -87,7 +88,13 @@ struct BIP9Deployment {
  */
 struct Params {
     uint256 hashGenesisBlock;
+    /** Block subsidy before any halving. */
+    CAmount nInitialSubsidy{0};
+    /** Blocks between two halvings of the subsidy (0: the subsidy is never halved). */
     int nSubsidyHalvingInterval;
+    /** Only the blocks from nSubsidyFirstHeight to nSubsidyLastHeight have a subsidy. */
+    int nSubsidyFirstHeight{0};
+    int nSubsidyLastHeight{std::numeric_limits<int>::max()};
     /**
      * Hashes of blocks that
      * - are known to be consensus valid, and

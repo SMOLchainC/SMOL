@@ -73,15 +73,29 @@ static CBlock CreateGenesisBlock(uint32_t nTime, uint32_t nNonce, uint32_t nBits
 }
 
 /**
- * Genesis block of the SMOL networks. Its output is provably unspendable: there is no premine.
+ * Genesis block of the SMOL networks. It creates nothing, and its output is provably unspendable:
+ * there is no premine.
  * Nonce and hashes are recomputed with smol-chain/_outils/genese.mjs.
  *
- * Provisional: the block will be mined again once the money, the signatures and the proof of work
- * are those of SMOL.
+ * Provisional: the block will be mined again once the signatures and the proof of work are those
+ * of SMOL.
  */
 static CBlock CreateSmolGenesisBlock(const char* message, uint32_t nNonce)
 {
-    return CreateGenesisBlock(message, CScript() << OP_RETURN, /*nTime=*/1798416000, nNonce, /*nBits=*/0x1e00ffff, /*nVersion=*/1, /*genesisReward=*/5000 * COIN);
+    return CreateGenesisBlock(message, CScript() << OP_RETURN, /*nTime=*/1798416000, nNonce, /*nBits=*/0x1e00ffff, /*nVersion=*/1, /*genesisReward=*/0);
+}
+
+/** SMOL money: 5,000 SMOL for each block, until exactly MAX_MONEY has been issued. */
+static constexpr CAmount SMOL_BLOCK_SUBSIDY{5000 * COIN};
+static constexpr int SMOL_LAST_SUBSIDY_HEIGHT{static_cast<int>(MAX_MONEY / SMOL_BLOCK_SUBSIDY)};
+static_assert(SMOL_LAST_SUBSIDY_HEIGHT * SMOL_BLOCK_SUBSIDY == MAX_MONEY);
+
+static void SetSmolSubsidy(Consensus::Params& consensus)
+{
+    consensus.nInitialSubsidy = SMOL_BLOCK_SUBSIDY;
+    consensus.nSubsidyHalvingInterval = 0; // no halving
+    consensus.nSubsidyFirstHeight = 1;
+    consensus.nSubsidyLastHeight = SMOL_LAST_SUBSIDY_HEIGHT;
 }
 
 void CChainParams::ApplyDeploymentOptions(const DeploymentOptions& opts)
@@ -122,7 +136,7 @@ public:
         m_chain_type = ChainType::MAIN;
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
-        consensus.nSubsidyHalvingInterval = 210000;
+        SetSmolSubsidy(consensus);
         consensus.BIP34Height = 1;
         consensus.BIP34Hash = uint256{};
         consensus.BIP65Height = 1;
@@ -163,10 +177,10 @@ public:
         m_assumed_blockchain_size = 0;
         m_assumed_chain_state_size = 0;
 
-        genesis = CreateSmolGenesisBlock("SMOL 28/Dec/2026 post-quantum proof of work (provisional)", 10100645);
+        genesis = CreateSmolGenesisBlock("SMOL 28/Dec/2026 post-quantum proof of work (provisional)", 6090764);
         consensus.hashGenesisBlock = genesis.GetHash();
-        assert(consensus.hashGenesisBlock == uint256{"000000c128fd5db828d517dea712ee60f4ee0a89de61e81f7f141d9a53ddbaf9"});
-        assert(genesis.hashMerkleRoot == uint256{"a7c67860eff2c33b1c118ab20dcc37fa2e380f72986a06ba39cd64e5d1b80b5d"});
+        assert(consensus.hashGenesisBlock == uint256{"0000000d139e1b29a2cce27b75d2f8a6dfdbd14ecef325e851b0fea6d25bbc53"});
+        assert(genesis.hashMerkleRoot == uint256{"98d6fd46a018f74a4ec71c0b95797b124851922950eccc4fbf594a852f34724d"});
 
         // No DNS seed and no fixed seed yet: a node finds its peers with -addnode or -connect.
 
@@ -209,6 +223,7 @@ public:
         m_chain_type = ChainType::TESTNET;
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
+        consensus.nInitialSubsidy = 50 * COIN;
         consensus.nSubsidyHalvingInterval = 210000;
         consensus.script_flag_exceptions.emplace( // BIP16 exception
             uint256{"00000000dd30457c001f4095d208cc1296b0eed002427aa599874af7a432b105"}, SCRIPT_VERIFY_NONE);
@@ -312,7 +327,7 @@ public:
         m_chain_type = ChainType::TESTNET4;
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
-        consensus.nSubsidyHalvingInterval = 210000;
+        SetSmolSubsidy(consensus);
         consensus.BIP34Height = 1;
         consensus.BIP34Hash = uint256{};
         consensus.BIP65Height = 1;
@@ -348,10 +363,10 @@ public:
         m_assumed_blockchain_size = 0;
         m_assumed_chain_state_size = 0;
 
-        genesis = CreateSmolGenesisBlock("SMOL testnet 28/Dec/2026 (provisional)", 497624);
+        genesis = CreateSmolGenesisBlock("SMOL testnet 28/Dec/2026 (provisional)", 320758);
         consensus.hashGenesisBlock = genesis.GetHash();
-        assert(consensus.hashGenesisBlock == uint256{"000000adfd9913d81e744f9927409cdb383e2ae79ff239fbfe280633ab289d86"});
-        assert(genesis.hashMerkleRoot == uint256{"7a8c836ad12a19d76bcdbf904a70d603214b59e2105967e7fdc51f4198ab7274"});
+        assert(consensus.hashGenesisBlock == uint256{"0000000ba4f850b89c3540861536ba9c784eb16932eca7651a36347ffe78c794"});
+        assert(genesis.hashMerkleRoot == uint256{"163859386c7ce013c71bdb15b5835884c3ba9bf3b268c4b10cc2261d5422869d"});
 
         vFixedSeeds.clear();
         vSeeds.clear();
@@ -429,6 +444,7 @@ public:
         m_chain_type = ChainType::SIGNET;
         consensus.signet_blocks = true;
         consensus.signet_challenge.assign(bin.begin(), bin.end());
+        consensus.nInitialSubsidy = 50 * COIN;
         consensus.nSubsidyHalvingInterval = 210000;
         consensus.BIP34Height = 1;
         consensus.BIP34Hash = uint256{};
@@ -518,6 +534,8 @@ public:
         m_chain_type = ChainType::REGTEST;
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
+        // Test network: keeps the upstream schedule (50, halved every 150 blocks) for the inherited tests.
+        consensus.nInitialSubsidy = 50 * COIN;
         consensus.nSubsidyHalvingInterval = 150;
         consensus.BIP34Height = 1; // Always active unless overridden
         consensus.BIP34Hash = uint256();

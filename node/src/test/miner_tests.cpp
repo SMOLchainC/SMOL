@@ -56,6 +56,9 @@ using interfaces::Mining;
 using node::BlockAssembler;
 using node::BlockCreateOptions;
 
+// The subsidy of one SMOL block, which the transactions below spend.
+static constexpr CAmount SMOL_COINBASE_VALUE{5000 * COIN};
+
 namespace miner_tests {
 struct MinerTestingSetup : public TestingSetup {
     void TestPackageSelection(const CScript& scriptPubKey, const std::vector<CTransactionRef>& txFirst) EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
@@ -99,25 +102,25 @@ static CFeeRate blockMinFeeRate = CFeeRate(DEFAULT_BLOCK_MIN_TX_FEE);
 constexpr static struct {
     unsigned int extranonce;
     unsigned int nonce;
-} BLOCKINFO[]{{0, 28795543},      {500, 8570380},     {1000, 6747296},    {400, 11090317},    {800, 26792037},    {300, 19524355},
-              {1300, 11898867},   {600, 16757611},    {1000, 34636274},   {900, 101143545},   {800, 20935657},    {600, 327013},
-              {0, 9529512},       {800, 18365245},    {1000, 12382289},   {400, 45356648},    {400, 31660416},    {500, 17125049},
-              {400, 37685907},    {500, 12070253},    {500, 6638319},     {100, 28988007},    {1100, 6779773},    {700, 6920342},
-              {800, 13872392},    {400, 16282063},    {900, 17919879},    {0, 15679565},      {400, 12633180},    {500, 15589978},
-              {1300, 64326209},   {500, 8542267},     {1400, 20805051},   {1100, 24905564},   {1200, 28817080},   {1200, 13358872},
-              {400, 26925472},    {1500, 29837169},   {1200, 26654916},   {1500, 13148350},   {900, 27084038},    {400, 44473294},
-              {400, 4825943},     {1100, 26238480},   {600, 1445181},     {800, 10507702},    {800, 34623302},    {700, 7943260},
-              {100, 402916},      {200, 39510657},    {500, 10326078},    {500, 268358},      {1200, 8288009},    {900, 4249333},
-              {1200, 78465657},   {600, 3883005},     {1000, 5866177},    {500, 622428},      {900, 1762052},     {300, 19535862},
-              {0, 1715136},       {1200, 18937900},   {100, 189045},      {200, 27167026},    {1100, 6766757},    {1300, 24911112},
-              {400, 21101880},    {1200, 15789109},   {1400, 5477118},    {1400, 148258},     {500, 29410217},    {800, 22545385},
-              {700, 14151294},    {400, 26956824},    {700, 9475818},     {300, 33837608},    {700, 7289274},     {1100, 29592659},
-              {400, 596552},      {1100, 8638868},    {600, 35485917},    {1200, 21914048},   {1000, 1614530},    {600, 6485973},
-              {1400, 29448925},   {1000, 4617083},    {700, 28011148},    {1400, 17879698},   {1000, 20822542},   {1200, 925617},
-              {700, 4612442},     {400, 22305383},    {1100, 21501938},   {1500, 1052038},    {1300, 11073745},   {600, 27954364},
-              {600, 18759934},    {1000, 7968430},    {1500, 2848127},    {100, 55576110},    {1000, 10324588},   {800, 2129802},
-              {600, 58461245},    {0, 1278033},       {1200, 20915971},   {300, 1432508},     {900, 34928777},    {1400, 1092864},
-              {1300, 13151116},   {1200, 9609517}};
+} BLOCKINFO[]{{0, 9376143},      {500, 31988741},     {1000, 9663721},    {400, 37939599},    {800, 27226748},    {300, 34827148},
+              {1300, 12467018},   {600, 42399852},    {1000, 18932642},   {900, 1588601},   {800, 10291796},    {600, 12108394},
+              {0, 11884199},       {800, 5926593},    {1000, 10994134},   {400, 6189813},    {400, 16168688},    {500, 15511059},
+              {400, 22854838},    {500, 5892203},    {500, 16861686},     {100, 5802814},    {1100, 18514332},    {700, 7929763},
+              {800, 18550684},    {400, 16529673},    {900, 1061052},    {0, 32322603},      {400, 13357444},    {500, 12466546},
+              {1300, 156830},   {500, 39690415},     {1400, 40092527},   {1100, 41365450},   {1200, 11066123},   {1200, 9669537},
+              {400, 2320791},    {1500, 1092579},   {1200, 1190843},   {1500, 14588676},   {900, 971872},    {400, 1148129},
+              {400, 4186673},     {1100, 1746706},   {600, 4585820},     {800, 3349780},    {800, 19835925},    {700, 7850367},
+              {100, 7703959},      {200, 6054596},    {500, 3893477},    {500, 903503},      {1200, 10517052},    {900, 28502181},
+              {1200, 21455984},   {600, 3055163},     {1000, 9293169},    {500, 29762277},      {900, 8009966},     {300, 20596255},
+              {0, 12595907},       {1200, 19445461},   {100, 7182993},      {200, 13790373},    {1100, 3250384},    {1300, 2464997},
+              {400, 2469250},    {1200, 23141551},   {1400, 32247222},    {1400, 64870889},     {500, 7634624},    {800, 18621409},
+              {700, 36661658},    {400, 33108042},    {700, 18689342},     {300, 30987969},    {700, 40897328},     {1100, 47213632},
+              {400, 314405},      {1100, 8407488},    {600, 6612561},    {1200, 13056270},   {1000, 28301814},    {600, 11421874},
+              {1400, 15868580},   {1000, 67793014},    {700, 48853718},    {1400, 21220235},   {1000, 6944635},   {1200, 14951797},
+              {700, 3402222},     {400, 45926992},    {1100, 733861},   {1500, 23360784},    {1300, 15497533},   {600, 22735223},
+              {600, 60977453},    {1000, 15960678},    {1500, 16061886},    {100, 69481829},    {1000, 11819591},   {800, 40617293},
+              {600, 11078932},    {0, 1463922},       {1200, 41892000},   {300, 16913456},     {900, 16615446},    {1400, 6050998},
+              {1300, 9039452},   {1200, 24728382}};
 
 static std::unique_ptr<CBlockIndex> CreateBlockIndex(int nHeight, CBlockIndex* active_chain_tip) EXCLUSIVE_LOCKS_REQUIRED(cs_main)
 {
@@ -166,7 +169,7 @@ void MinerTestingSetup::TestPackageSelection(const CScript& scriptPubKey, const 
     tx.vin[0].prevout.hash = txFirst[0]->GetHash();
     tx.vin[0].prevout.n = 0;
     tx.vout.resize(1);
-    tx.vout[0].nValue = 5000000000LL - 1000;
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 1000;
     // This tx has a low fee: 1000 satoshis
     Txid hashParentTx = tx.GetHash(); // save this txid for later use
     const auto parent_tx{entry.Fee(1000).Time(Now<NodeSeconds>()).SpendsCoinbase(true).FromTx(tx)};
@@ -174,14 +177,14 @@ void MinerTestingSetup::TestPackageSelection(const CScript& scriptPubKey, const 
 
     // This tx has a medium fee: 10000 satoshis
     tx.vin[0].prevout.hash = txFirst[1]->GetHash();
-    tx.vout[0].nValue = 5000000000LL - 10000;
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 10000;
     Txid hashMediumFeeTx = tx.GetHash();
     const auto medium_fee_tx{entry.Fee(10000).Time(Now<NodeSeconds>()).SpendsCoinbase(true).FromTx(tx)};
     TryAddToMempool(tx_mempool, medium_fee_tx);
 
     // This tx has a high fee, but depends on the first transaction
     tx.vin[0].prevout.hash = hashParentTx;
-    tx.vout[0].nValue = 5000000000LL - 1000 - 50000; // 50k satoshi fee
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 1000 - 50000; // 50k satoshi fee
     Txid hashHighFeeTx = tx.GetHash();
     const auto high_fee_tx{entry.Fee(50000).Time(Now<NodeSeconds>()).SpendsCoinbase(false).FromTx(tx)};
     TryAddToMempool(tx_mempool, high_fee_tx);
@@ -237,7 +240,7 @@ void MinerTestingSetup::TestPackageSelection(const CScript& scriptPubKey, const 
 
     // Test that a package below the block min tx fee doesn't get included
     tx.vin[0].prevout.hash = hashHighFeeTx;
-    tx.vout[0].nValue = 5000000000LL - 1000 - 50000; // 0 fee
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 1000 - 50000; // 0 fee
     Txid hashFreeTx = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(0).FromTx(tx));
     uint64_t freeTxSize{::GetSerializeSize(TX_WITH_WITNESS(tx))};
@@ -247,7 +250,7 @@ void MinerTestingSetup::TestPackageSelection(const CScript& scriptPubKey, const 
     CAmount feeToUse = blockMinFeeRate.GetFee(2*freeTxSize) - 1;
 
     tx.vin[0].prevout.hash = hashFreeTx;
-    tx.vout[0].nValue = 5000000000LL - 1000 - 50000 - feeToUse;
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 1000 - 50000 - feeToUse;
     Txid hashLowFeeTx = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(feeToUse).FromTx(tx));
 
@@ -283,7 +286,7 @@ void MinerTestingSetup::TestPackageSelection(const CScript& scriptPubKey, const 
     // Add a 0-fee transaction that has 2 outputs.
     tx.vin[0].prevout.hash = txFirst[2]->GetHash();
     tx.vout.resize(2);
-    tx.vout[0].nValue = 5000000000LL - 100000000;
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 100000000;
     tx.vout[1].nValue = 100000000; // 1BTC output
     // Increase size to avoid rounding errors: when the feerate is extremely small (i.e. 1sat/kvB), evaluating the fee
     // at smaller sizes gives us rounded values that are equal to each other, which means we incorrectly include
@@ -296,7 +299,7 @@ void MinerTestingSetup::TestPackageSelection(const CScript& scriptPubKey, const 
     tx.vin[0].prevout.hash = hashFreeTx2;
     tx.vout.resize(1);
     feeToUse = blockMinFeeRate.GetFee(freeTxSize);
-    tx.vout[0].nValue = 5000000000LL - 100000000 - feeToUse;
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 100000000 - feeToUse;
     Txid hashLowFeeTx2 = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(feeToUse).SpendsCoinbase(false).FromTx(tx));
     block_template = mining->createNewBlock(options, /*cooldown=*/false);
@@ -403,7 +406,7 @@ void MinerTestingSetup::TestBasicMining(const CScript& scriptPubKey, const std::
     entry.nFee = 11;
     entry.nHeight = 11;
 
-    const CAmount BLOCKSUBSIDY = 50 * COIN;
+    const CAmount BLOCKSUBSIDY = 5000 * COIN;
     const CAmount LOWFEE = CENT;
     const CAmount HIGHFEE = COIN;
     const CAmount HIGHERFEE = 4 * COIN;
@@ -750,28 +753,28 @@ void MinerTestingSetup::TestPrioritisedMining(const CScript& scriptPubKey, const
     tx.vin[0].prevout.n = 0;
     tx.vin[0].scriptSig = CScript() << OP_1;
     tx.vout.resize(1);
-    tx.vout[0].nValue = 5000000000LL; // 0 fee
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE; // 0 fee
     Txid hashFreePrioritisedTx = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(0).Time(Now<NodeSeconds>()).SpendsCoinbase(true).FromTx(tx));
     tx_mempool.PrioritiseTransaction(hashFreePrioritisedTx, 5 * COIN);
 
     tx.vin[0].prevout.hash = txFirst[1]->GetHash();
     tx.vin[0].prevout.n = 0;
-    tx.vout[0].nValue = 5000000000LL - 1000;
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 1000;
     // This tx has a low fee: 1000 satoshis
     Txid hashParentTx = tx.GetHash(); // save this txid for later use
     TryAddToMempool(tx_mempool, entry.Fee(1000).Time(Now<NodeSeconds>()).SpendsCoinbase(true).FromTx(tx));
 
     // This tx has a medium fee: 10000 satoshis
     tx.vin[0].prevout.hash = txFirst[2]->GetHash();
-    tx.vout[0].nValue = 5000000000LL - 10000;
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 10000;
     Txid hashMediumFeeTx = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(10000).Time(Now<NodeSeconds>()).SpendsCoinbase(true).FromTx(tx));
     tx_mempool.PrioritiseTransaction(hashMediumFeeTx, -5 * COIN);
 
     // This tx also has a low fee, but is prioritised
     tx.vin[0].prevout.hash = hashParentTx;
-    tx.vout[0].nValue = 5000000000LL - 1000 - 1000; // 1000 satoshi fee
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE - 1000 - 1000; // 1000 satoshi fee
     Txid hashPrioritsedChild = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(1000).Time(Now<NodeSeconds>()).SpendsCoinbase(false).FromTx(tx));
     tx_mempool.PrioritiseTransaction(hashPrioritsedChild, 2 * COIN);
@@ -783,19 +786,19 @@ void MinerTestingSetup::TestPrioritisedMining(const CScript& scriptPubKey, const
     // FreeParent's prioritisation should not be included in that entry.
     // When FreeChild is included, FreeChild's prioritisation should also not be included.
     tx.vin[0].prevout.hash = txFirst[3]->GetHash();
-    tx.vout[0].nValue = 5000000000LL; // 0 fee
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE; // 0 fee
     Txid hashFreeParent = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(0).SpendsCoinbase(true).FromTx(tx));
     tx_mempool.PrioritiseTransaction(hashFreeParent, 10 * COIN);
 
     tx.vin[0].prevout.hash = hashFreeParent;
-    tx.vout[0].nValue = 5000000000LL; // 0 fee
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE; // 0 fee
     Txid hashFreeChild = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(0).SpendsCoinbase(false).FromTx(tx));
     tx_mempool.PrioritiseTransaction(hashFreeChild, 1 * COIN);
 
     tx.vin[0].prevout.hash = hashFreeChild;
-    tx.vout[0].nValue = 5000000000LL; // 0 fee
+    tx.vout[0].nValue = SMOL_COINBASE_VALUE; // 0 fee
     Txid hashFreeGrandchild = tx.GetHash();
     TryAddToMempool(tx_mempool, entry.Fee(0).SpendsCoinbase(false).FromTx(tx));
 

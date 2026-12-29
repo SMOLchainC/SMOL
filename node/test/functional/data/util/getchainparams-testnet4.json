@@ -1,8 +1,8 @@
 {
   "chain": "testnet4",
   "test_chain": true,
-  "genesis": "000000adfd9913d81e744f9927409cdb383e2ae79ff239fbfe280633ab289d86",
-  "subsidy_halving_interval": 210000,
+  "genesis": "0000000ba4f850b89c3540861536ba9c784eb16932eca7651a36347ffe78c794",
+  "subsidy_halving_interval": 0,
   "pow": {
     "limit": "000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     "target_spacing": 600,

@@ -41,29 +41,42 @@ static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
 static void TestBlockSubsidyHalvings(int nSubsidyHalvingInterval)
 {
     Consensus::Params consensusParams;
+    consensusParams.nInitialSubsidy = 50 * COIN;
     consensusParams.nSubsidyHalvingInterval = nSubsidyHalvingInterval;
     TestBlockSubsidyHalvings(consensusParams);
 }
 
 BOOST_AUTO_TEST_CASE(block_subsidy_test)
 {
-    const auto chainParams = CreateChainParams(*m_node.args, ChainType::MAIN);
-    TestBlockSubsidyHalvings(chainParams->GetConsensus()); // As in main
+    // The halving schedule of the inherited test networks and of regtest. SMOL has none.
+    TestBlockSubsidyHalvings(210000);
     TestBlockSubsidyHalvings(150); // As in regtest
     TestBlockSubsidyHalvings(1000); // Just another interval
 }
 
-BOOST_AUTO_TEST_CASE(subsidy_limit_test)
+// SMOL: 5,000 SMOL for each block, no halving, until exactly MAX_MONEY has been issued.
+BOOST_AUTO_TEST_CASE(smol_emission_test)
 {
-    const auto chainParams = CreateChainParams(*m_node.args, ChainType::MAIN);
-    CAmount nSum = 0;
-    for (int nHeight = 0; nHeight < 14000000; nHeight += 1000) {
-        CAmount nSubsidy = GetBlockSubsidy(nHeight, chainParams->GetConsensus());
-        BOOST_CHECK(nSubsidy <= 50 * COIN);
-        nSum += nSubsidy * 1000;
-        BOOST_CHECK(MoneyRange(nSum));
+    BOOST_CHECK_EQUAL(COIN, CAmount{100'000'000});
+    BOOST_CHECK_EQUAL(MAX_MONEY, CAmount{8'000'000'000} * COIN);
+    for (const auto chain : {ChainType::MAIN, ChainType::TESTNET4}) {
+        const auto chainParams = CreateChainParams(*m_node.args, chain);
+        const auto& consensus = chainParams->GetConsensus();
+        // No premine: the genesis block creates nothing.
+        BOOST_CHECK_EQUAL(chainParams->GenesisBlock().vtx.at(0)->GetValueOut(), 0);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(0, consensus), 0);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(1, consensus), 5000 * COIN);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(210000, consensus), 5000 * COIN);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(1'600'000, consensus), 5000 * COIN);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(1'600'001, consensus), 0);
+        BOOST_CHECK_EQUAL(GetBlockSubsidy(std::numeric_limits<int>::max(), consensus), 0);
+        // The sum of every subsidy ever paid is exactly the maximum supply.
+        CAmount sum{0};
+        for (int height{0}; height <= 1'700'000; ++height) {
+            sum += GetBlockSubsidy(height, consensus);
+        }
+        BOOST_CHECK_EQUAL(sum, MAX_MONEY);
     }
-    BOOST_CHECK_EQUAL(nSum, CAmount{2099999997690000});
 }
 
 BOOST_AUTO_TEST_CASE(signet_parse_tests)

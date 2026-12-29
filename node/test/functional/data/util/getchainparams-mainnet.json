@@ -1,8 +1,8 @@
 {
   "chain": "main",
   "test_chain": false,
-  "genesis": "000000c128fd5db828d517dea712ee60f4ee0a89de61e81f7f141d9a53ddbaf9",
-  "subsidy_halving_interval": 210000,
+  "genesis": "0000000d139e1b29a2cce27b75d2f8a6dfdbd14ecef325e851b0fea6d25bbc53",
+  "subsidy_halving_interval": 0,
   "pow": {
     "limit": "000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     "target_spacing": 600,
