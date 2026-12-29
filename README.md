@@ -4,7 +4,23 @@ SMOL is an experimental post-quantum proof-of-work blockchain.
 
 Website: <https://smol.cooo.in>
 
-> **Status: design stage.** There is no code, network or release yet. Development is planned to start in early 2027.
+> **Status: early development.** The node's source is in [`node/`](node/). There is no release and no network is running. The code has not been audited: do not rely on it to protect anything of value.
+
+## Progress
+
+| Part | State |
+|---|---|
+| Node and test suite | done |
+| Network identity and genesis blocks | done |
+| Money: 8 decimals, 5,000 SMOL per block, 8 billion cap | done |
+| 20 MB blocks | done |
+| ML-DSA-65 signatures in consensus, `smol1z…` addresses | done |
+| Wallet: command line, then a desktop application for Windows, Linux and macOS | next |
+| RandomX proof of work, difficulty adjusted at every block | to do |
+| Miner, `smol-miner` | to do |
+| Tests with several nodes, first release | to do |
+
+The proof of work in the current code is still SHA-256: RandomX replaces it before any launch.
 
 ## Design
 
@@ -14,13 +30,17 @@ Website: <https://smol.cooo.in>
 - Bech32m addresses with the `smol` prefix
 - Constant block reward with no halving, capped at 8 billion units, no premine
 
+## Build and test
+
+See [node/README.md](node/README.md).
+
 ## Mining
 
-The node and the miner, `smol-miner`, are not released yet. Releases will be published on the [releases page](https://github.com/SMOLchainC/SMOL/releases).
+The miner, `smol-miner`, is not written yet, and no binaries are published. Releases will appear on the [releases page](https://github.com/SMOLchainC/SMOL/releases).
 
 ## Documentation
 
-- [White paper](WHITEPAPER.md) (draft 0.1)
+- [White paper](WHITEPAPER.md) (draft 0.2)
 
 ## Contributing
 
@@ -34,4 +54,4 @@ Activities involving crypto-assets, including mining, are restricted or prohibit
 
 ## License
 
-The code will be released under the MIT license.
+MIT, see [LICENSE](LICENSE). The node is derived from open-source software under the same license: the copyright notices of its authors are in [node/COPYING](node/COPYING) and in the source files.

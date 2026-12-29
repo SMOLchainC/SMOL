@@ -1,12 +1,12 @@
 # SMOL: A Post-Quantum Proof-of-Work Blockchain
 
-White paper, draft 0.1 (December 2026)
+White paper, draft 0.2 (December 2026)
 
 ## Abstract
 
 SMOL is an experimental, open-source blockchain secured by proof of work, in which spending is authorized by post-quantum signatures from the very first block. It uses ML-DSA, the lattice-based signature standard published by NIST [1] to resist attacks by quantum computers, together with a ledger of unspent outputs, blocks of up to 20 MB, mining on ordinary processors and a fixed block reward capped at 8 billion units.
 
-This document describes a design. No software has been released and no network is running.
+This document describes a design that is being implemented. The source code is public, but there is no release and no network is running.
 
 ## 1. Motivation
 
@@ -32,7 +32,7 @@ Non-goals: throughput records, smart contracts, markets or price.
 | Difficulty adjustment | every block |
 | Block reward | 5,000 SMOL, constant |
 | Maximum supply | 8,000,000,000 SMOL |
-| Decimal places | 6 |
+| Decimal places | 8 |
 | Addresses | Bech32m, prefix `smol1` |
 
 ## 3. Transactions
@@ -47,7 +47,7 @@ No elliptic-curve signature is accepted, since keeping one would defeat the purp
 
 ### 3.1 Addresses
 
-An address encodes the key hash with Bech32m, using the human-readable part `smol`, and looks like `smol1…`. The encoding has a strong checksum, which catches typing errors, and the prefix keeps SMOL addresses distinct from those of other networks.
+An address encodes the key hash with Bech32m, using the human-readable part `smol`, and looks like `smol1z…`. The encoding has a strong checksum, which catches typing errors, and the prefix keeps SMOL addresses distinct from those of other networks.
 
 ### 3.2 Wallets
 
@@ -71,7 +71,7 @@ If every block were full, the chain would grow by about 2.9 GB per day (about 1 
 
 **Difficulty** is adjusted at every block with an exponential rule that measures how far the chain is ahead of or behind its schedule, so that it does not stall when miners leave.
 
-**Software.** A node with its wallet (`smold`, `smol-cli`) and a separate miner, `smol-miner`, which requests work from the node and returns solved blocks.
+**Software.** A node (`smold`, `smol-cli`), a wallet used from the command line or as a desktop application for Windows, Linux and macOS, and a separate miner, `smol-miner`, which requests work from the node and returns solved blocks.
 
 ## 6. Issuance
 
@@ -102,16 +102,17 @@ AI systems can now find real weaknesses in cryptographic designs. In 2026, an AI
 
 ## 9. Roadmap
 
-Development is planned to start in early 2027, in this order:
+Development started in December 2026, in this order:
 
-1. Set up the node and its test suite.
-2. Define the SMOL network identity and genesis block.
-3. Set the monetary parameters.
-4. Enable 20 MB blocks.
-5. Add ML-DSA to consensus and to the wallet.
-6. Add RandomX and per-block difficulty adjustment.
-7. Write the miner and test with several nodes.
-8. Publish the release.
+1. Set up the node and its test suite. *Done.*
+2. Define the SMOL network identity and genesis block. *Done.*
+3. Set the monetary parameters. *Done.*
+4. Enable 20 MB blocks. *Done.*
+5. Add ML-DSA to consensus. *Done.*
+6. Build a wallet: command line, then a desktop application.
+7. Add RandomX and per-block difficulty adjustment.
+8. Write the miner and test with several nodes.
+9. Publish the release.
 
 ## 10. Limitations
 
