@@ -32,11 +32,21 @@
 
 #include <any>
 #include <functional>
+#include <iostream>
 #include <optional>
 
 using node::NodeContext;
 
 const TranslateFn G_TRANSLATION_FUN{nullptr};
+
+#if defined(WIN32) && defined(SMOL_MAINNET_CLOSED)
+//! Double-clicked in the file explorer: alone in its console, which would close with the program.
+static bool LaunchedFromExplorer()
+{
+    DWORD processes[2];
+    return GetConsoleProcessList(processes, 2) == 1;
+}
+#endif
 
 #if HAVE_DECL_FORK
 
@@ -262,6 +272,26 @@ static bool AppInit(NodeContext& node)
 /// \anchor main
 MAIN_FUNCTION
 {
+#if defined(WIN32) && defined(SMOL_MAINNET_CLOSED)
+    // Double-clicked with no option: run the test network, as the "SMOL node" shortcut does, and
+    // keep the window open if the node stops on an error.
+    const bool explorer{argc == 1 && LaunchedFromExplorer()};
+    char testnet4[]{"-testnet4"}, natpmp[]{"-natpmp=0"}, listenonion[]{"-listenonion=0"};
+    char* explorer_argv[]{argv[0], testnet4, natpmp, listenonion, nullptr};
+    if (explorer) {
+        argc = 4;
+        argv = explorer_argv;
+    }
+#else
+    const bool explorer{false};
+#endif
+    const auto finish = [explorer](int code) {
+        if (explorer && code != EXIT_SUCCESS) {
+            tfm::format(std::cerr, "\nPress Enter to close this window.\n");
+            std::cin.get();
+        }
+        return code;
+    };
     NodeContext node;
     int exit_status;
     std::unique_ptr<interfaces::Init> init = interfaces::MakeNodeInit(node, argc, argv, exit_status);
@@ -278,7 +308,7 @@ MAIN_FUNCTION
 
     // Interpret command line arguments
     ArgsManager& args = *Assert(node.args);
-    if (!ParseArgs(node, argc, argv)) return EXIT_FAILURE;
+    if (!ParseArgs(node, argc, argv)) return finish(EXIT_FAILURE);
     // Process early info return commands such as -help or -version
     if (ProcessInitCommands(*init, args)) return EXIT_SUCCESS;
 
@@ -289,5 +319,5 @@ MAIN_FUNCTION
     Interrupt(node);
     Shutdown(node);
 
-    return node.exit_status;
+    return finish(node.exit_status);
 }
