@@ -5,7 +5,7 @@
 """Test bitcoind with different proxy configuration.
 
 Test plan:
-- Start bitcoind's with different proxy configurations
+- Start smold's with different proxy configurations
 - Use addnode to initiate connections
 - Verify that proxies are connected to, and the right connection command is given
 - Proxy configurations to test on bitcoind side:

@@ -11,12 +11,8 @@
   },
   "net": {
     "default_port": 18333,
-    "magic": "0b110907",
+    "magic": "f5e3d3db",
     "dns_seeds": [
-      "testnet-seed.bitcoin.jonasschnelli.ch.",
-      "seed.tbtc.petertodd.net.",
-      "testnet-seed.bluematt.me.",
-      "seed.testnet.achownodes.org."
     ]
   },
   "addresses": {

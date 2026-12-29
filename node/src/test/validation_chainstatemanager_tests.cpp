@@ -179,7 +179,12 @@ BOOST_FIXTURE_TEST_CASE(chainstatemanager_rebalance_caches, TestChain100Setup)
     BOOST_CHECK_EQUAL(c2.m_coinsdb_cache_size_bytes, size_t(max_cache * 0.95));
 }
 
-BOOST_FIXTURE_TEST_CASE(chainstatemanager_ibd_exit_after_loading_blocks, ChainTestingSetup)
+// SMOL's networks have no minimum chain work yet, so the "not enough work" case cannot exist there.
+struct MinimumWorkTestingSetup : ChainTestingSetup {
+    MinimumWorkTestingSetup() : ChainTestingSetup{ChainType::SIGNET} {}
+};
+
+BOOST_FIXTURE_TEST_CASE(chainstatemanager_ibd_exit_after_loading_blocks, MinimumWorkTestingSetup)
 {
     CBlockIndex tip;
     ChainstateManager& chainman{*Assert(m_node.chainman)};

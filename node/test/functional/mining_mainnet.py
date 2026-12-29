@@ -14,7 +14,7 @@ order to maximally raise the difficulty. Verify this using the getmininginfo RPC
 
 """
 
-from test_framework.test_framework import BitcoinTestFramework
+from test_framework.test_framework import BitcoinTestFramework, SkipTest
 from test_framework.util import (
     assert_equal,
 )
@@ -45,6 +45,11 @@ class MiningMainnetTest(BitcoinTestFramework):
         self.num_nodes = 1
         self.setup_clean_chain = True
         self.chain = "" # main
+
+    def skip_test_if_missing_module(self):
+        # The precomputed blocks are chained to the genesis block of the inherited main network.
+        # To be rewritten with SMOL's per-block difficulty.
+        raise SkipTest("SMOL's main network has its own genesis block and difficulty limit")
 
     def add_options(self, parser):
         parser.add_argument(

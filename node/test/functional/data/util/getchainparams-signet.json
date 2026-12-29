@@ -16,8 +16,6 @@
     "default_port": 38333,
     "magic": "0a03cf40",
     "dns_seeds": [
-      "seed.signet.bitcoin.sprovoost.nl.",
-      "seed.signet.achownodes.org."
     ]
   },
   "addresses": {
