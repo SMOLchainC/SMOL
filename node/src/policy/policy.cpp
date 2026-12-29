@@ -9,6 +9,7 @@
 
 #include <coins.h>
 #include <consensus/amount.h>
+#include <consensus/mldsa.h>
 #include <consensus/consensus.h>
 #include <consensus/validation.h>
 #include <policy/feerate.h>
@@ -211,7 +212,7 @@ static bool CheckSigopsBIP54(const CTransaction& tx, const CCoinsViewCache& inpu
  *
  * We also check the total number of non-witness sigops across the whole transaction, as per BIP54.
  */
-TxValidationState ValidateInputsStandardness(const CTransaction& tx, const CCoinsViewCache& mapInputs)
+TxValidationState ValidateInputsStandardness(const CTransaction& tx, const CCoinsViewCache& mapInputs, bool smol_mldsa_only)
 {
     TxValidationState state;
     if (tx.IsCoinBase()) {
@@ -231,7 +232,7 @@ TxValidationState ValidateInputsStandardness(const CTransaction& tx, const CCoin
         if (whichType == TxoutType::NONSTANDARD) {
             state.Invalid(TxValidationResult::TX_INPUTS_NOT_STANDARD, "bad-txns-nonstandard-inputs", strprintf("input %u script unknown", i));
             return state;
-        } else if (whichType == TxoutType::WITNESS_UNKNOWN) {
+        } else if (whichType == TxoutType::WITNESS_UNKNOWN && !(smol_mldsa_only && IsMldsaOutput(prev.scriptPubKey))) {
             // WITNESS_UNKNOWN failures are typically also caught with a policy
             // flag in the script interpreter, but it can be helpful to catch
             // this type of NONSTANDARD transaction earlier in transaction

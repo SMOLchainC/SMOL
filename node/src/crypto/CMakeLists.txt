@@ -28,6 +28,19 @@ target_link_libraries(bitcoin_crypto
     core_interface
 )
 
+# SMOL: ML-DSA-65 signatures, computed by mldsa-native (portable C only).
+target_sources(bitcoin_crypto PRIVATE
+  mldsa65.cpp
+  ../mldsa-native/mldsa/mldsa_native.c
+)
+set_property(SOURCE mldsa65.cpp ../mldsa-native/mldsa/mldsa_native.c APPEND PROPERTY
+  COMPILE_DEFINITIONS MLD_CONFIG_PARAMETER_SET=65 MLD_CONFIG_NAMESPACE_PREFIX=smol_mldsa MLD_CONFIG_NO_RANDOMIZED_API
+)
+# Its sources (under mldsa/src) look for mldsa_native_config.h one directory up.
+set_property(SOURCE ../mldsa-native/mldsa/mldsa_native.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/../mldsa-native/mldsa
+)
+
 if(HAVE_SSE41)
   target_compile_definitions(bitcoin_crypto PRIVATE ENABLE_SSE41)
   target_sources(bitcoin_crypto PRIVATE sha256_sse41.cpp)

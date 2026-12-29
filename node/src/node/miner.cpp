@@ -187,6 +187,10 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     // Add an output that spends the full coinbase reward.
     coinbaseTx.vout.resize(1);
     coinbaseTx.vout[0].scriptPubKey = m_options.coinbase_output_script;
+    // SMOL: a template's placeholder output (miners put their own) must itself be valid.
+    if (chainparams.GetConsensus().smol_mldsa_only && m_options.coinbase_output_script == CScript{OP_TRUE}) {
+        coinbaseTx.vout[0].scriptPubKey = CScript{} << OP_RETURN;
+    }
     // Block subsidy + fees
     const CAmount block_reward{nFees + GetBlockSubsidy(nHeight, chainparams.GetConsensus())};
     coinbaseTx.vout[0].nValue = block_reward;

@@ -128,6 +128,9 @@ struct Params {
       */
     bool enforce_BIP94;
     bool fPowNoRetargeting;
+    /** SMOL: outputs may only be ML-DSA-65 key hashes (witness version 2) or
+     * unspendable data, so no elliptic-curve signature can ever spend a coin. */
+    bool smol_mldsa_only{false};
     int64_t nPowTargetSpacing;
     int64_t nPowTargetTimespan;
     std::chrono::seconds PowTargetSpacing() const

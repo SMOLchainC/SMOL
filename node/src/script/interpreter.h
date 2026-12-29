@@ -14,6 +14,7 @@
 #include <script/verify_flags.h>
 #include <uint256.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -146,6 +147,9 @@ enum class script_verify_flag_name : uint8_t {
     // Making unknown public key versions (in BIP 342 scripts) non-standard
     SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE,
 
+    // SMOL: witness version 2 is spent with an ML-DSA-65 signature
+    SCRIPT_VERIFY_MLDSA,
+
     // Constants to point to the highest flag in use. Add new flags above this line.
     //
     SCRIPT_VERIFY_END_MARKER
@@ -238,6 +242,7 @@ struct ScriptExecutionData
 inline constexpr size_t WITNESS_V0_SCRIPTHASH_SIZE = 32;
 inline constexpr size_t WITNESS_V0_KEYHASH_SIZE = 20;
 inline constexpr size_t WITNESS_V1_TAPROOT_SIZE = 32;
+inline constexpr size_t WITNESS_V2_MLDSA_SIZE = 32; //!< SMOL: SHA-256 of the public key
 
 inline constexpr uint8_t TAPROOT_LEAF_MASK = 0xfe;
 inline constexpr uint8_t TAPROOT_LEAF_TAPSCRIPT = 0xc0;
@@ -285,6 +290,12 @@ public:
         return false;
     }
 
+    //! SMOL: check the ML-DSA-65 signature of the input being verified.
+    virtual bool CheckMldsaSignature(std::span<const unsigned char> sig, std::span<const unsigned char> pubkey) const
+    {
+        return false;
+    }
+
     virtual bool CheckLockTime(const CScriptNum& nLockTime) const
     {
          return false;
@@ -310,6 +321,14 @@ enum class MissingDataBehavior
 template<typename T>
 bool SignatureHashSchnorr(uint256& hash_out, ScriptExecutionData& execdata, const T& tx_to, uint32_t in_pos, uint8_t hash_type, SigVersion sigversion, const PrecomputedTransactionData& cache, MissingDataBehavior mdb);
 
+/** SMOL: the digest an ML-DSA spend signs: the whole transaction, the amounts and
+ *  scripts being spent, and the index of the input. */
+template<typename T>
+bool SignatureHashMldsa(uint256& hash_out, const T& tx_to, uint32_t in_pos, const PrecomputedTransactionData& cache, MissingDataBehavior mdb);
+
+/** SMOL: FIPS 204 context string of transaction signatures. */
+inline constexpr std::array<unsigned char, 4> MLDSA_CONTEXT{'S', 'M', 'O', 'L'};
+
 template <class T>
 class GenericTransactionSignatureChecker : public BaseSignatureChecker
 {
@@ -330,6 +349,7 @@ public:
     GenericTransactionSignatureChecker(const T* txToIn, unsigned int nInIn, const CAmount& amountIn, const PrecomputedTransactionData& txdataIn, MissingDataBehavior mdb) : txTo(txToIn), m_mdb(mdb), nIn(nInIn), amount(amountIn), txdata(&txdataIn) {}
     bool CheckECDSASignature(const std::vector<unsigned char>& scriptSig, const std::vector<unsigned char>& vchPubKey, const CScript& scriptCode, SigVersion sigversion) const override;
     bool CheckSchnorrSignature(std::span<const unsigned char> sig, std::span<const unsigned char> pubkey, SigVersion sigversion, ScriptExecutionData& execdata, ScriptError* serror = nullptr) const override;
+    bool CheckMldsaSignature(std::span<const unsigned char> sig, std::span<const unsigned char> pubkey) const override;
     bool CheckLockTime(const CScriptNum& nLockTime) const override;
     bool CheckSequence(const CScriptNum& nSequence) const override;
 };
@@ -353,6 +373,11 @@ public:
     bool CheckSchnorrSignature(std::span<const unsigned char> sig, std::span<const unsigned char> pubkey, SigVersion sigversion, ScriptExecutionData& execdata, ScriptError* serror = nullptr) const override
     {
         return m_checker.CheckSchnorrSignature(sig, pubkey, sigversion, execdata, serror);
+    }
+
+    bool CheckMldsaSignature(std::span<const unsigned char> sig, std::span<const unsigned char> pubkey) const override
+    {
+        return m_checker.CheckMldsaSignature(sig, pubkey);
     }
 
     bool CheckLockTime(const CScriptNum& nLockTime) const override

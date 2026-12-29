@@ -5,6 +5,7 @@
 
 #include <script/interpreter.h>
 
+#include <crypto/mldsa65.h>
 #include <crypto/ripemd160.h>
 #include <crypto/sha1.h>
 #include <crypto/sha256.h>
@@ -1426,7 +1427,8 @@ void PrecomputedTransactionData::Init(const T& txTo, std::vector<CTxOut>&& spent
     for (size_t inpos = 0; inpos < txTo.vin.size() && !(uses_bip143_segwit && uses_bip341_taproot); ++inpos) {
         if (!txTo.vin[inpos].scriptWitness.empty()) {
             if (m_spent_outputs_ready && m_spent_outputs[inpos].scriptPubKey.size() == 2 + WITNESS_V1_TAPROOT_SIZE &&
-                m_spent_outputs[inpos].scriptPubKey[0] == OP_1) {
+                (m_spent_outputs[inpos].scriptPubKey[0] == OP_1 || m_spent_outputs[inpos].scriptPubKey[0] == OP_2)) {
+                // SMOL: ML-DSA spends (OP_2) sign the same precomputed hashes as Taproot.
                 // Treat every witness-bearing spend with 34-byte scriptPubKey that starts with OP_1 as a Taproot
                 // spend. This only works if spent_outputs was provided as well, but if it wasn't, actual validation
                 // will fail anyway. Note that this branch may trigger for scriptPubKeys that aren't actually segwit
@@ -1582,6 +1584,37 @@ bool SignatureHashSchnorr(uint256& hash_out, ScriptExecutionData& execdata, cons
 // explicit instantiation
 template bool SignatureHashSchnorr<CTransaction>(uint256&, ScriptExecutionData&, const CTransaction&, uint32_t, uint8_t, SigVersion, const PrecomputedTransactionData&, MissingDataBehavior);
 template bool SignatureHashSchnorr<CMutableTransaction>(uint256&, ScriptExecutionData&, const CMutableTransaction&, uint32_t, uint8_t, SigVersion, const PrecomputedTransactionData&, MissingDataBehavior);
+
+static const HashWriter HASHER_SMOL_SIGHASH{TaggedHash("SMOL/sighash")};
+
+template<typename T>
+bool SignatureHashMldsa(uint256& hash_out, const T& tx_to, uint32_t in_pos, const PrecomputedTransactionData& cache, MissingDataBehavior mdb)
+{
+    assert(in_pos < tx_to.vin.size());
+    if (!(cache.m_bip341_taproot_ready && cache.m_spent_outputs_ready)) {
+        return HandleMissingData(mdb);
+    }
+    HashWriter ss{HASHER_SMOL_SIGHASH};
+    ss << tx_to.version << tx_to.nLockTime;
+    ss << cache.m_prevouts_single_hash << cache.m_spent_amounts_single_hash << cache.m_spent_scripts_single_hash;
+    ss << cache.m_sequences_single_hash << cache.m_outputs_single_hash;
+    ss << in_pos;
+    hash_out = ss.GetSHA256();
+    return true;
+}
+
+template bool SignatureHashMldsa<CTransaction>(uint256&, const CTransaction&, uint32_t, const PrecomputedTransactionData&, MissingDataBehavior);
+template bool SignatureHashMldsa<CMutableTransaction>(uint256&, const CMutableTransaction&, uint32_t, const PrecomputedTransactionData&, MissingDataBehavior);
+
+template <class T>
+bool GenericTransactionSignatureChecker<T>::CheckMldsaSignature(std::span<const unsigned char> sig, std::span<const unsigned char> pubkey) const
+{
+    if (!txdata) return HandleMissingData(m_mdb);
+    uint256 sighash;
+    if (!SignatureHashMldsa(sighash, *txTo, nIn, *txdata, m_mdb)) return false;
+    return mldsa65::Verify(std::as_bytes(sig), std::as_bytes(std::span{sighash.begin(), sighash.size()}),
+                           std::as_bytes(std::span{MLDSA_CONTEXT}), std::as_bytes(pubkey));
+}
 
 int SigHashCache::CacheIndex(int32_t hash_type) const noexcept
 {
@@ -2014,6 +2047,19 @@ static bool VerifyWitnessProgram(const CScriptWitness& witness, int witversion, 
             }
             return set_success(serror);
         }
+    } else if (witversion == 2 && program.size() == WITNESS_V2_MLDSA_SIZE && !is_p2sh && (flags & SCRIPT_VERIFY_MLDSA)) {
+        // SMOL: the program is the SHA-256 of an ML-DSA-65 public key; the witness is
+        // [signature, public key]. No script is executed.
+        if (stack.size() != 2) return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
+        const valtype pubkey = pop();
+        const valtype sig = pop();
+        uint256 hash_pubkey;
+        CSHA256().Write(pubkey.data(), pubkey.size()).Finalize(hash_pubkey.begin());
+        if (pubkey.size() != mldsa65::PUBKEY_SIZE || memcmp(hash_pubkey.begin(), program.data(), program.size())) {
+            return set_error(serror, SCRIPT_ERR_WITNESS_PROGRAM_MISMATCH);
+        }
+        if (!checker.CheckMldsaSignature(sig, pubkey)) return set_error(serror, SCRIPT_ERR_MLDSA_SIG);
+        return set_success(serror);
     } else if (!is_p2sh && CScript::IsPayToAnchor(witversion, program)) {
         return true;
     } else {
@@ -2218,6 +2264,7 @@ const std::map<std::string, script_verify_flag_name>& ScriptFlagNamesToEnum()
         FLAG_NAME(DISCOURAGE_UPGRADABLE_PUBKEYTYPE),
         FLAG_NAME(DISCOURAGE_OP_SUCCESS),
         FLAG_NAME(DISCOURAGE_UPGRADABLE_TAPROOT_VERSION),
+        FLAG_NAME(MLDSA),
     };
 #undef FLAG_NAME
     return g_names_to_enum;

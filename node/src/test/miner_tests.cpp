@@ -61,6 +61,13 @@ static constexpr CAmount SMOL_COINBASE_VALUE{5000 * COIN};
 
 namespace miner_tests {
 struct MinerTestingSetup : public TestingSetup {
+    MinerTestingSetup()
+    {
+        // SMOL: these inherited tests build blocks with elliptic-curve outputs, on the main
+        // chain with precomputed nonces. The ML-DSA output rule is tested in mldsa_tests.
+        const_cast<Consensus::Params&>(m_node.chainman->GetConsensus()).smol_mldsa_only = false;
+    }
+
     void TestPackageSelection(const CScript& scriptPubKey, const std::vector<CTransactionRef>& txFirst) EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
     void TestBasicMining(const CScript& scriptPubKey, const std::vector<CTransactionRef>& txFirst, int baseheight) EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
     void TestPrioritisedMining(const CScript& scriptPubKey, const std::vector<CTransactionRef>& txFirst) EXCLUSIVE_LOCKS_REQUIRED(::cs_main);

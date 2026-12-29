@@ -14,6 +14,7 @@
 #include <consensus/amount.h>
 #include <consensus/consensus.h>
 #include <consensus/merkle.h>
+#include <consensus/mldsa.h>
 #include <consensus/tx_check.h>
 #include <consensus/tx_verify.h>
 #include <consensus/validation.h>
@@ -891,10 +892,15 @@ bool MemPoolAccept::PreChecks(ATMPArgs& args, Workspace& ws)
     }
 
     if (m_pool.m_opts.require_standard) {
-        state = ValidateInputsStandardness(tx, m_view);
+        state = ValidateInputsStandardness(tx, m_view, m_active_chainstate.m_chainman.GetConsensus().smol_mldsa_only);
         if (state.IsInvalid()) {
             return false;
         }
+    }
+
+    // SMOL: a consensus rule, so checked even without the standardness rules.
+    if (m_active_chainstate.m_chainman.GetConsensus().smol_mldsa_only && !HasOnlyMldsaOrDataOutputs(tx)) {
+        return state.Invalid(TxValidationResult::TX_CONSENSUS, "bad-txns-vout-not-mldsa", "output of a forbidden type");
     }
 
     // Check for non-standard witnesses.
@@ -1133,7 +1139,8 @@ bool MemPoolAccept::PolicyScriptChecks(Workspace& ws)
     const CTransaction& tx = *ws.m_ptx;
     TxValidationState& state = ws.m_state;
 
-    constexpr script_verify_flags scriptVerifyFlags = STANDARD_SCRIPT_VERIFY_FLAGS;
+    script_verify_flags scriptVerifyFlags{STANDARD_SCRIPT_VERIFY_FLAGS};
+    if (m_active_chainstate.m_chainman.GetConsensus().smol_mldsa_only) scriptVerifyFlags |= SCRIPT_VERIFY_MLDSA;
 
     // Check input scripts and signatures.
     // This is done last to help prevent CPU exhaustion denial-of-service attacks.
@@ -2287,6 +2294,11 @@ script_verify_flags GetBlockScriptFlags(const CBlockIndex& block_index, const Ch
     // Enforce BIP147 NULLDUMMY (activated simultaneously with segwit)
     if (DeploymentActiveAt(block_index, chainman, Consensus::DEPLOYMENT_SEGWIT)) {
         flags |= SCRIPT_VERIFY_NULLDUMMY;
+    }
+
+    // SMOL: ML-DSA signatures, from the first block
+    if (consensusparams.smol_mldsa_only) {
+        flags |= SCRIPT_VERIFY_MLDSA;
     }
 
     return flags;
@@ -4159,6 +4171,13 @@ static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& stat
         if (!IsFinalTx(*tx, nHeight, nLockTimeCutoff)) {
             return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-txns-nonfinal", "non-final transaction");
         }
+    }
+
+    // SMOL: every output, coinbase included, belongs to an ML-DSA key or only carries data.
+    // The genesis block is exempt (its output can never be spent); -reindex checks it again.
+    if (chainman.GetConsensus().smol_mldsa_only && nHeight > 0 &&
+        !std::ranges::all_of(block.vtx, [](const CTransactionRef& tx) { return HasOnlyMldsaOrDataOutputs(*tx); })) {
+        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-txns-vout-not-mldsa", "output of a forbidden type");
     }
 
     // Enforce rule that the coinbase starts with serialized block height

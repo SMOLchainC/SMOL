@@ -137,6 +137,7 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         SetSmolSubsidy(consensus);
+        consensus.smol_mldsa_only = true;
         consensus.BIP34Height = 1;
         consensus.BIP34Hash = uint256{};
         consensus.BIP65Height = 1;
@@ -328,6 +329,7 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         SetSmolSubsidy(consensus);
+        consensus.smol_mldsa_only = true;
         consensus.BIP34Height = 1;
         consensus.BIP34Hash = uint256{};
         consensus.BIP65Height = 1;
@@ -549,6 +551,7 @@ public:
         consensus.nPowTargetSpacing = 10 * 60;
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.enforce_BIP94 = opts.enforce_bip94;
+        consensus.smol_mldsa_only = opts.mldsa_only;
         consensus.fPowNoRetargeting = true;
 
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;

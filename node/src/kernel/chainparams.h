@@ -157,6 +157,7 @@ public:
         DeploymentOptions dep_opts{};
         bool fastprune{false};
         bool enforce_bip94{false};
+        bool mldsa_only{false}; //!< SMOL: apply the output rule of the SMOL networks
     };
 
     struct MainNetOptions {

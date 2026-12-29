@@ -64,6 +64,7 @@ add_executable(test_bitcoin
   merkle_tests.cpp
   merkleblock_tests.cpp
   miner_tests.cpp
+  mldsa_tests.cpp
   miniminer_tests.cpp
   miniscript_tests.cpp
   minisketch_tests.cpp
