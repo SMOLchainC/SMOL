@@ -1,0 +1,37 @@
+[package]
+name = "smol-wallet"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Command-line wallet for SMOL"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "smolw"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = "0.5"
+base64 = "0.22"
+bech32 = "0.11"
+bip39 = { version = "2", features = ["zeroize"] }
+chacha20poly1305 = "0.10"
+getrandom = "0.2"
+hex = "0.4"
+hmac = "0.12"
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+sha2 = "0.10"
+ureq = { version = "2", default-features = false }
+zeroize = "1"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+lto = true
+strip = true
