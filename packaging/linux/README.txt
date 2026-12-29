@@ -1,4 +1,4 @@
-SMOL 0.1.0 - TEST release (Linux, 64 bits)
+SMOL 0.1.1 - TEST release (Linux, 64 bits)
 Experimental and not audited. The coins of the test network have no value.
 The main network is not open yet: this version only runs test networks.
 Runs on Ubuntu 22.04, Debian 12 and newer.

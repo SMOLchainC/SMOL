@@ -2,19 +2,24 @@
 rem Mines test coins of the SMOL test network to your wallet, with one processor core.
 title SMOL mining (test network) - close the window to stop
 set "PATH=%~dp0;%PATH%"
-rem The node may still be starting: keep trying for about half a minute.
+smol-cli.exe -testnet4 getblockcount >nul 2>&1
+if not errorlevel 1 goto ready
+rem Start the node in its own window, unless one is already starting.
+tasklist /nh /fi "imagename eq smold.exe" 2>nul | findstr /i "smold.exe" >nul
+if errorlevel 1 (
+  echo Starting the node in its own window, keep it open.
+  start "SMOL node" /min cmd /c start-node.cmd
+)
+echo Waiting for the node...
 set TRIES=0
 :wait
+ping -n 2 127.0.0.1 >nul
 smol-cli.exe -testnet4 getblockcount >nul 2>&1
 if not errorlevel 1 goto ready
 set /a TRIES+=1
-if %TRIES% EQU 1 echo Waiting for the node...
-if %TRIES% GEQ 10 (
-  echo The node is not running: open "SMOL node" first, then this window again.
-  goto end
-)
-ping -n 2 127.0.0.1 >nul
-goto wait
+if %TRIES% LSS 30 goto wait
+echo The node does not answer: look at its window.
+goto end
 :ready
 if not exist "%APPDATA%\smol-wallet\wallet.json" (
   echo No wallet yet: creating one. Write down the 24 words it shows.
