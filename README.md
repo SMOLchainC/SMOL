@@ -4,7 +4,29 @@ SMOL is an experimental post-quantum proof-of-work blockchain.
 
 Website: <https://smol.cooo.in>
 
-> **Status: early development.** The node's source is in [`node/`](node/). There is no release and no network is running. The code has not been audited: do not rely on it to protect anything of value.
+> **Status: early development, first test release.** Only test networks run: the main network is not open yet, and no coin has any value. The code has not been audited: do not rely on it to protect anything of value.
+
+## Download and try
+
+Everything is on the [releases page](https://github.com/SMOLchainC/SMOL/releases/tag/v0.1.0-test): the node, the command-line wallet `smolw` and a simple miner.
+
+| System | File |
+|---|---|
+| Windows 10 or 11, 64-bit | [SMOL-0.1.0-test-win64-setup.exe](https://github.com/SMOLchainC/SMOL/releases/download/v0.1.0-test/SMOL-0.1.0-test-win64-setup.exe) |
+| Linux, 64-bit (Ubuntu 22.04, Debian 12 or newer) | [smol-0.1.0-test-linux-x86_64.tar.gz](https://github.com/SMOLchainC/SMOL/releases/download/v0.1.0-test/smol-0.1.0-test-linux-x86_64.tar.gz) |
+| macOS | not yet |
+
+**Windows:** run the installer, then, in the Start menu, folder SMOL:
+
+1. **SMOL node**: keep its window open.
+2. **SMOL mining**: the first time, it creates your wallet (write down the 24 words), then mines test coins.
+3. **SMOL wallet**: `smolw balance`, `smolw history`, `smolw send <address> <amount>`.
+
+**Linux:** extract the archive, run `./start-node.sh` in one terminal and `./mine.sh` in another; `./smolw --help` lists the wallet commands.
+
+A test block takes a few seconds to a few minutes on one processor core. The programs are not signed yet: your system or antivirus may warn. Compare your download with [SHA256SUMS.txt](https://github.com/SMOLchainC/SMOL/releases/download/v0.1.0-test/SHA256SUMS.txt).
+
+There is no public node yet: each node mines its own chain. To join two computers on one network, on one of them: `smol-cli -testnet4 addnode <address of the other>:27333 add`.
 
 ## Progress
 
@@ -15,12 +37,13 @@ Website: <https://smol.cooo.in>
 | Money: 8 decimals, 5,000 SMOL per block, 8 billion cap | done |
 | 20 MB blocks | done |
 | ML-DSA-65 signatures in consensus, `smol1z…` addresses | done |
-| Wallet: command line, then a desktop application for Windows, Linux and macOS | next |
+| Command-line wallet, `smolw` | done, in the test release |
+| Desktop wallet for Windows, Linux and macOS | next |
 | RandomX proof of work, difficulty adjusted at every block | to do |
 | Miner, `smol-miner` | to do |
-| Tests with several nodes, first release | to do |
+| macOS release | to do |
 
-The proof of work in the current code is still SHA-256: RandomX replaces it before any launch.
+The proof of work in the current code is still SHA-256: RandomX replaces it before the main network opens.
 
 ## Design
 
@@ -30,13 +53,15 @@ The proof of work in the current code is still SHA-256: RandomX replaces it befo
 - Bech32m addresses with the `smol` prefix
 - Constant block reward with no halving, capped at 8 billion units, no premine
 
-## Build and test
+## Source code
 
-See [node/README.md](node/README.md).
+| Folder | Content |
+|---|---|
+| [node/](node/) | the node, `smold`, and its command line, `smol-cli` |
+| [wallet/](wallet/) | the command-line wallet, `smolw` (Rust) |
+| [packaging/](packaging/) | the Windows installer and the Linux scripts |
 
-## Mining
-
-The miner, `smol-miner`, is not written yet, and no binaries are published. Releases will appear on the [releases page](https://github.com/SMOLchainC/SMOL/releases).
+To build them yourself: [BUILD.md](BUILD.md).
 
 ## Documentation
 
