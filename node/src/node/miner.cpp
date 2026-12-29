@@ -123,6 +123,8 @@ void BlockAssembler::resetBlock()
 {
     // Reserve space for fixed-size block header, txs count, and coinbase tx.
     nBlockWeight = *Assert(m_options.block_reserved_weight);
+    // SMOL: reserve as many bytes against the size limit (a size never exceeds the weight).
+    nBlockSize = *Assert(m_options.block_reserved_weight);
     nBlockSigOpsCost = m_options.coinbase_output_max_additional_sigops;
 
     // These counters do not include coinbase tx
@@ -250,8 +252,11 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock()
     return std::move(pblocktemplate);
 }
 
-bool BlockAssembler::TestChunkBlockLimits(int64_t chunk_weight, int64_t chunk_sigops_cost) const
+bool BlockAssembler::TestChunkBlockLimits(int64_t chunk_weight, uint64_t chunk_size, int64_t chunk_sigops_cost) const
 {
+    if (nBlockSize + chunk_size > MAX_BLOCK_SERIALIZED_SIZE) {
+        return false;
+    }
     // block_max_weight has been flattened before block assembly limit checks.
     Assert(m_options.block_max_weight);
     if (nBlockWeight + chunk_weight >= m_options.block_max_weight) {
@@ -281,6 +286,7 @@ void BlockAssembler::AddToBlock(const CTxMemPoolEntry& entry)
     pblocktemplate->vTxFees.push_back(entry.GetFee());
     pblocktemplate->vTxSigOpsCost.push_back(entry.GetSigOpCost());
     nBlockWeight += entry.GetTxWeight();
+    nBlockSize += entry.GetTx().ComputeTotalSize();
     ++nBlockTx;
     nBlockSigOpsCost += entry.GetSigOpCost();
     nFees += entry.GetFee();
@@ -318,21 +324,24 @@ void BlockAssembler::addChunks()
 
         int64_t chunk_sig_ops = 0;
         int64_t chunk_weight = 0;
+        uint64_t chunk_size = 0;
         for (const auto& tx : selected_transactions) {
             chunk_sig_ops += tx.get().GetSigOpCost();
             chunk_weight += tx.get().GetTxWeight();
+            chunk_size += tx.get().GetTx().ComputeTotalSize();
         }
 
         // Check to see if this chunk will fit.
-        if (!TestChunkBlockLimits(chunk_weight, chunk_sig_ops) || !TestChunkTransactions(selected_transactions)) {
+        if (!TestChunkBlockLimits(chunk_weight, chunk_size, chunk_sig_ops) || !TestChunkTransactions(selected_transactions)) {
             // This chunk won't fit, so we skip it and will try the next best one.
             m_mempool->SkipBuilderChunk();
             ++nConsecutiveFailed;
 
             // block_max_weight has been flattened before block assembly limit checks.
             Assert(m_options.block_max_weight);
-            if (nConsecutiveFailed > MAX_CONSECUTIVE_FAILURES && nBlockWeight +
-                    BLOCK_FULL_ENOUGH_WEIGHT_DELTA > *m_options.block_max_weight) {
+            if (nConsecutiveFailed > MAX_CONSECUTIVE_FAILURES && (nBlockWeight +
+                    BLOCK_FULL_ENOUGH_WEIGHT_DELTA > *m_options.block_max_weight ||
+                    nBlockSize + BLOCK_FULL_ENOUGH_WEIGHT_DELTA > MAX_BLOCK_SERIALIZED_SIZE)) {
                 // Give up if we're close to full and haven't succeeded in a while
                 return;
             }

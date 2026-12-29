@@ -270,7 +270,7 @@ BOOST_AUTO_TEST_CASE(MempoolFeeRateEstimator)
         // Add high_fee transactions until mempool weight exceeds 25% of DEFAULT_BLOCK_MAX_WEIGHT.
         {
             LOCK2(cs_main, m_node.mempool->cs);
-            while ((m_node.mempool->GetTotalTxSize() * WITNESS_SCALE_FACTOR) <= (DEFAULT_BLOCK_MAX_WEIGHT * 25 / 100)) {
+            while ((m_node.mempool->GetTotalTxSize() * WITNESS_SCALE_FACTOR) <= (int64_t{DEFAULT_BLOCK_MAX_WEIGHT} * 25 / 100)) {
                 TryAddToMempool(*m_node.mempool, entry.Fee(high_fee).FromTx(MakeRandomTx()));
             }
         }
@@ -286,7 +286,7 @@ BOOST_AUTO_TEST_CASE(MempoolFeeRateEstimator)
         // Add med_fee transactions until mempool weight exceeds 50% of DEFAULT_BLOCK_MAX_WEIGHT.
         {
             LOCK2(cs_main, m_node.mempool->cs);
-            while ((m_node.mempool->GetTotalTxSize() * WITNESS_SCALE_FACTOR) <= (DEFAULT_BLOCK_MAX_WEIGHT * 50 / 100)) {
+            while ((m_node.mempool->GetTotalTxSize() * WITNESS_SCALE_FACTOR) <= (int64_t{DEFAULT_BLOCK_MAX_WEIGHT} * 50 / 100)) {
                 TryAddToMempool(*m_node.mempool, entry.Fee(med_fee).FromTx(MakeRandomTx()));
             }
         }
@@ -304,7 +304,7 @@ BOOST_AUTO_TEST_CASE(MempoolFeeRateEstimator)
         // is enough to reach the 75% coverage requirement
         {
             LOCK2(cs_main, m_node.mempool->cs);
-            while ((m_node.mempool->GetTotalTxSize() * WITNESS_SCALE_FACTOR) <= (DEFAULT_BLOCK_MAX_WEIGHT * 75 / 100)) {
+            while ((m_node.mempool->GetTotalTxSize() * WITNESS_SCALE_FACTOR) <= (int64_t{DEFAULT_BLOCK_MAX_WEIGHT} * 75 / 100)) {
                 TryAddToMempool(*m_node.mempool, entry.Fee(low_fee).FromTx(MakeRandomTx()));
             }
         }
@@ -327,7 +327,7 @@ BOOST_AUTO_TEST_CASE(MempoolFeeRateEstimator)
         {
             LOCK2(cs_main, m_node.mempool->cs);
             while ((m_node.mempool->GetTotalTxSize() * WITNESS_SCALE_FACTOR) <=
-                   (DEFAULT_BLOCK_MAX_WEIGHT * 105 / 100)) {
+                   (int64_t{DEFAULT_BLOCK_MAX_WEIGHT} * 105 / 100)) {
                 TryAddToMempool(*m_node.mempool, entry.Fee(very_high_fee).FromTx(MakeRandomTx()));
             }
         }

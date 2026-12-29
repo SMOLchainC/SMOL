@@ -103,10 +103,10 @@ void InvalidateBlock(ChainstateManager& chainman, const uint256& block_hash)
 BOOST_AUTO_TEST_CASE(txindex_position_encoding)
 {
     constexpr struct { txindex::BlockTxPosition position; std::string_view encoded; } test_vectors[]{
-        {{0, 0}, "00000000"},
-        {{1, 2}, "01000002"},
-        {{10'000'000, 123}, "83e1ac0000007b"},
-        {{456, 3'999'999}, "82483d08ff"},
+        {{0, 0}, "0000000000"},
+        {{1, 2}, "0100000002"},
+        {{10'000'000, 123}, "83e1ac000000007b"},
+        {{456, 19'999'999}, "824801312cff"},
     };
 
     for (const auto& [position, encoded] : test_vectors) {
@@ -120,7 +120,7 @@ BOOST_AUTO_TEST_CASE(txindex_position_encoding)
     // Pin the full key encodings, including the type prefixes.
     BOOST_CHECK_EQUAL(HexStr(DataStream{} << txindex::BlockSeqKey{1}), "7301");
     BOOST_CHECK_EQUAL(HexStr(DataStream{} << txindex::DBKey{0x0102030405, {1, 2}}),
-                      "78010203040501000002");
+                      "7801020304050100000002");
 
     BOOST_CHECK_EQUAL(txindex::BLOCK_HEADER_SIZE, GetSerializeSize(CBlockHeader{}));
 }

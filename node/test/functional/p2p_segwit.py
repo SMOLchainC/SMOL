@@ -92,7 +92,7 @@ from test_framework.wallet import MiniWallet
 from test_framework.wallet_util import generate_keypair
 
 
-MAX_SIGOP_COST = 80000
+MAX_SIGOP_COST = 1_600_000  # SMOL: 20 MB blocks
 
 SEGWIT_HEIGHT = 120
 
@@ -823,8 +823,9 @@ class SegWitTest(BitcoinTestFramework):
         add_witness_commitment(block)
         block.solve()
 
-        block.vtx[0].wit.vtxinwit[0].scriptWitness.stack.append(b'a' * 5000000)
-        assert block.get_weight() > MAX_BLOCK_WEIGHT
+        block.vtx[0].wit.vtxinwit[0].scriptWitness.stack.append(b'a' * (MAX_BLOCK_WEIGHT // WITNESS_SCALE_FACTOR))
+        # SMOL: the size limit (witness included) is reached long before the weight limit.
+        assert len(block.serialize()) > MAX_BLOCK_WEIGHT // WITNESS_SCALE_FACTOR
 
         # We can't send over the p2p network, because this is too big to relay
         assert_equal('bad-witness-nonce-size', self.nodes[0].submitblock(block.serialize().hex()))
@@ -887,7 +888,9 @@ class SegWitTest(BitcoinTestFramework):
         # TODO: Test that non-witness carrying blocks can't exceed 1MB
         # Skipping this test for now; this is covered in feature_block.py
 
-        # Test that witness-bearing blocks are limited at ceil(base + wit/4) <= 1MB.
+        # SMOL: the limit is on the total size, witness included (20 MB), which is
+        # reached long before the weight limit.
+        max_size = MAX_BLOCK_WEIGHT // WITNESS_SCALE_FACTOR
         block = self.build_next_block()
 
         assert len(self.utxo) > 0
@@ -897,7 +900,7 @@ class SegWitTest(BitcoinTestFramework):
         # This should give us plenty of room to tweak the spending tx's
         # virtual size.
         NUM_DROPS = 200  # 201 max ops per script!
-        NUM_OUTPUTS = 50
+        NUM_OUTPUTS = 210
 
         witness_script = CScript([OP_2DROP] * NUM_DROPS + [OP_TRUE])
         script_pubkey = script_to_p2wsh_script(witness_script)
@@ -922,10 +925,10 @@ class SegWitTest(BitcoinTestFramework):
             child_tx.wit.vtxinwit[-1].scriptWitness.stack = [b'a' * 195] * (2 * NUM_DROPS) + [witness_script]
         self.update_witness_block_with_transactions(block, [parent_tx, child_tx])
 
-        additional_bytes = MAX_BLOCK_WEIGHT - block.get_weight()
+        additional_bytes = max_size - len(block.serialize())
         i = 0
         while additional_bytes > 0:
-            # Add some more bytes to each input until we hit MAX_BLOCK_WEIGHT+1
+            # Add some more bytes to each input until we hit the size limit + 1
             extra_bytes = min(additional_bytes + 1, 55)
             block.vtx[-1].wit.vtxinwit[int(i / (2 * NUM_DROPS))].scriptWitness.stack[i % (2 * NUM_DROPS)] = b'a' * (195 + extra_bytes)
             additional_bytes -= extra_bytes
@@ -934,12 +937,13 @@ class SegWitTest(BitcoinTestFramework):
         block.vtx[0].vout.pop()  # Remove old commitment
         add_witness_commitment(block)
         block.solve()
-        assert_equal(block.get_weight(), MAX_BLOCK_WEIGHT + 1)
+        assert_equal(len(block.serialize()), max_size + 1)
         # Make sure that our test case would exceed the old max-network-message
         # limit
         assert len(block.serialize()) > 2 * 1024 * 1024
 
-        test_witness_block(self.nodes[0], self.test_node, block, accepted=False, reason='bad-blk-weight')
+        # Too big for a network message, so handed to the node through RPC.
+        assert_equal(self.nodes[0].submitblock(block.serialize().hex()), 'bad-blk-length')
 
         # Now resize the second transaction to make the block fit.
         cur_length = len(block.vtx[-1].wit.vtxinwit[0].scriptWitness.stack[0])
@@ -947,7 +951,7 @@ class SegWitTest(BitcoinTestFramework):
         block.vtx[0].vout.pop()
         add_witness_commitment(block)
         block.solve()
-        assert_equal(block.get_weight(), MAX_BLOCK_WEIGHT)
+        assert_equal(len(block.serialize()), max_size)
 
         test_witness_block(self.nodes[0], self.test_node, block, accepted=True)
 
@@ -1864,10 +1868,10 @@ class SegWitTest(BitcoinTestFramework):
         """Test sigop counting is correct inside witnesses."""
 
         # Keep this under MAX_OPS_PER_SCRIPT (201)
-        witness_script = CScript([OP_TRUE, OP_IF, OP_TRUE, OP_ELSE] + [OP_CHECKMULTISIG] * 5 + [OP_CHECKSIG] * 193 + [OP_ENDIF])
+        witness_script = CScript([OP_TRUE, OP_IF, OP_TRUE, OP_ELSE] + [OP_CHECKMULTISIG] * 5 + [OP_CHECKSIG] * 191 + [OP_ENDIF])
         script_pubkey = script_to_p2wsh_script(witness_script)
 
-        sigops_per_script = 20 * 5 + 193 * 1
+        sigops_per_script = 20 * 5 + 191 * 1
         # We'll produce 2 extra outputs, one with a program that would take us
         # over max sig ops, and one with a program that would exactly reach max
         # sig ops

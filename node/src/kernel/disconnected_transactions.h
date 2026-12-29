@@ -14,8 +14,9 @@
 #include <unordered_map>
 #include <vector>
 
-/** Maximum bytes for transactions to store for processing during reorg */
-inline constexpr unsigned int MAX_DISCONNECTED_TX_POOL_BYTES{20'000'000};
+/** Maximum bytes for transactions to store for processing during reorg.
+ *  SMOL: 5 blocks of 20 MB. */
+inline constexpr unsigned int MAX_DISCONNECTED_TX_POOL_BYTES{100'000'000};
 /**
  * DisconnectedBlockTransactions
 

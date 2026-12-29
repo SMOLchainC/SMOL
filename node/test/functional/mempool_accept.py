@@ -6,7 +6,6 @@
 
 from copy import deepcopy
 from decimal import Decimal
-import math
 
 from test_framework.test_framework import BitcoinTestFramework
 from test_framework.blocktools import MAX_STANDARD_TX_WEIGHT
@@ -233,7 +232,8 @@ class MempoolAcceptanceTest(BitcoinTestFramework):
 
         self.log.info('A really large transaction')
         tx = tx_from_hex(raw_tx_reference)
-        tx.vin = [tx.vin[0]] * math.ceil((MAX_BLOCK_WEIGHT // WITNESS_SCALE_FACTOR) / len(tx.vin[0].serialize()))
+        # SMOL: one large output script rather than half a million inputs.
+        tx.vout[0].scriptPubKey = CScript(bytes(MAX_BLOCK_WEIGHT // WITNESS_SCALE_FACTOR))
         self.check_mempool_result(
             result_expected=[{'txid': tx.txid_hex, 'allowed': False, 'reject-reason': 'bad-txns-oversize'}],
             rawtxs=[tx.serialize().hex()],

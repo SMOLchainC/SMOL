@@ -26,7 +26,7 @@ import urllib.parse
 RPCSERVERTIMEOUT = 2
 # Set in httpserver.h
 MAX_HEADERS_SIZE = 8192
-MAX_BODY_SIZE = 32 * 1024 * 1024
+MAX_BODY_SIZE = 48 * 1024 * 1024
 
 class BitcoinHTTPConnection:
     def __init__(self, node):
@@ -378,6 +378,7 @@ class HTTPBasicsTest (BitcoinTestFramework):
             b'1' * 10000000,
             b'2' * 10000000,
             b'3' * 10000000,
+            b'4' * 11000000,
             b'"]}'
         ]
 

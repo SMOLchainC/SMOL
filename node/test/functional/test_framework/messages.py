@@ -35,8 +35,8 @@ from test_framework.util import (
 )
 
 MAX_LOCATOR_SZ = 101
-MAX_BLOCK_WEIGHT = 4000000
-MAX_BLOCK_SIGOPS_COST = 80000
+MAX_BLOCK_WEIGHT = 80000000  # SMOL: 4 times the 20 MB size limit
+MAX_BLOCK_SIGOPS_COST = 1600000
 DEFAULT_BLOCK_RESERVED_WEIGHT = 8000
 MINIMUM_BLOCK_RESERVED_WEIGHT = 2000
 MAX_BLOOM_FILTER_SIZE = 36000
@@ -49,7 +49,7 @@ MAX_BIP125_RBF_SEQUENCE = 0xfffffffd  # Sequence number that is rbf-opt-in (BIP 
 MAX_SEQUENCE_NONFINAL = 0xfffffffe  # Sequence number that is csv-opt-out (BIP 68)
 SEQUENCE_FINAL = 0xffffffff  # Sequence number that disables nLockTime if set for every input of a tx
 
-MAX_PROTOCOL_MESSAGE_LENGTH = 4000000  # Maximum length of incoming protocol messages
+MAX_PROTOCOL_MESSAGE_LENGTH = 20000000  # Maximum length of incoming protocol messages
 MAX_HEADERS_RESULTS = 2000  # Number of headers sent in one getheaders result
 MAX_INV_SIZE = 50000  # Maximum number of entries in an 'inv' protocol message
 
@@ -197,13 +197,14 @@ def deser_vector(f, c, deser_function_name=None):
 # entries in the vector (we use this for serializing the vector of transactions
 # for a witness block).
 def ser_vector(l, ser_function_name=None):
-    r = ser_compact_size(len(l))
+    # Joined once: appending to bytes is quadratic, too slow for a 20 MB block.
+    r = [ser_compact_size(len(l))]
     for i in l:
         if ser_function_name:
-            r += getattr(i, ser_function_name)()
+            r.append(getattr(i, ser_function_name)())
         else:
-            r += i.serialize()
-    return r
+            r.append(i.serialize())
+    return b"".join(r)
 
 
 def deser_uint256_vector(f):

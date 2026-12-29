@@ -79,7 +79,8 @@ inline constexpr size_t MAX_HEADERS_SIZE{8192};
 
 //! Maximum size of an HTTP request body received from a client.
 //! Also used to limit data queued for sending back to client.
-inline constexpr uint64_t MAX_BODY_SIZE{32_MiB};
+//! SMOL: submitblock sends a block of up to 20 MB as 40 MB of hexadecimal.
+inline constexpr uint64_t MAX_BODY_SIZE{48_MiB};
 
 //! Thrown when a request body exceeds MAX_BODY_SIZE (or *will* exceed, in chunked transfer)
 //! so the server can reply with more specific code 413 (content too large) vs general 400 (bad request)

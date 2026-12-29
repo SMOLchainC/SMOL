@@ -80,10 +80,13 @@ struct MinerTestingSetup : public TestingSetup {
         m_node.mempool.reset();
         bilingual_str error;
         auto opts = MemPoolOptionsForTest(m_node);
-        // The "block size > limit" test creates a cluster of 1192590 vbytes,
+        // The "block size > limit" test creates a cluster of 1192590 vbytes, and the
+        // "block sigops > limit" one a cluster of 8 million sigops-adjusted vbytes,
         // so set the cluster vbytes limit big enough so that the txgraph
         // doesn't become oversized.
-        opts.limits.cluster_size_vbytes = 1'200'000;
+        opts.limits.cluster_size_vbytes = 8'100'000;
+        // The mempool must be able to hold 40 clusters of that size.
+        opts.max_size_bytes = 400'000'000;
         m_node.mempool = std::make_unique<CTxMemPool>(opts, error);
         Assert(error.empty());
         return *m_node.mempool;
@@ -345,7 +348,7 @@ std::vector<CTransactionRef> CreateBigSigOpsCluster(const CTransactionRef& first
     std::vector<CTransactionRef> ret;
 
     CMutableTransaction tx;
-    // block sigops > limit: 1000 CHECKMULTISIG + 1
+    // block sigops > limit: 20000 CHECKMULTISIG + 1
     tx.vin.resize(1);
     // NOTE: OP_NOP is used to force 20 SigOps for the CHECKMULTISIG
     tx.vin[0].scriptSig = CScript() << OP_0 << OP_0 << OP_CHECKSIG << OP_1;
@@ -363,10 +366,10 @@ std::vector<CTransactionRef> CreateBigSigOpsCluster(const CTransactionRef& first
     assert(GetLegacySigOpCount(*parent_tx) == 1);
 
     // Tx1 has 1 sigops, 1 input, 50 outputs.
-    // Tx2-51 has 400 sigops: 1 input, 20 CHECKMULTISIG outputs
-    // Total: 1000 CHECKMULTISIG + 1
+    // Tx2-51 has 8000 sigops: 1 input, 400 CHECKMULTISIG outputs
+    // Total: 20000 CHECKMULTISIG + 1
     for (unsigned int i = 0; i < 50; ++i) {
-        ret.push_back(MakeTransactionRef(CreateBigSigOpsTx(COutPoint{parent_tx->GetHash(), i}, /*num_outputs=*/20)));
+        ret.push_back(MakeTransactionRef(CreateBigSigOpsTx(COutPoint{parent_tx->GetHash(), i}, /*num_outputs=*/400)));
     }
     return ret;
 }
@@ -438,7 +441,7 @@ void MinerTestingSetup::TestBasicMining(const CScript& scriptPubKey, const std::
             BOOST_CHECK(tx_mempool.GetIter(t->GetHash()).has_value());
         }
         assert(tx_mempool.mapTx.size() == 51);
-        assert(legacy_sigops == 20001);
+        assert(legacy_sigops == 400001);
         BOOST_CHECK_EXCEPTION(mining->createNewBlock(options, /*cooldown=*/false), std::runtime_error, HasReason("bad-blk-sigops"));
     }
 
@@ -463,7 +466,7 @@ void MinerTestingSetup::TestBasicMining(const CScript& scriptPubKey, const std::
             BOOST_CHECK(tx_mempool.GetIter(t->GetHash()).has_value());
         }
         assert(tx_mempool.mapTx.size() == 51);
-        assert(legacy_sigops == 20001);
+        assert(legacy_sigops == 400001);
 
         BOOST_REQUIRE(mining->createNewBlock(options, /*cooldown=*/false));
     }
@@ -473,6 +476,8 @@ void MinerTestingSetup::TestBasicMining(const CScript& scriptPubKey, const std::
         LOCK(tx_mempool.cs);
 
         // block size > limit
+        // SMOL: the large sigop cost of the previous cluster must not carry over to these.
+        entry.SigOpsCost(4);
         tx.vin.resize(1);
         tx.vout.resize(1);
         tx.vout[0].nValue = BLOCKSUBSIDY;

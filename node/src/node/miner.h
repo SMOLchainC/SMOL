@@ -65,6 +65,7 @@ private:
 
     // Information on the current status of the block
     uint64_t nBlockWeight;
+    uint64_t nBlockSize; //!< SMOL: serialized size, which has its own limit
     uint64_t nBlockTx;
     uint64_t nBlockSigOpsCost;
     CAmount nFees;
@@ -108,7 +109,7 @@ private:
 
     // helper functions for addChunks()
     /** Test if a new chunk would "fit" in the block */
-    bool TestChunkBlockLimits(int64_t chunk_weight, int64_t chunk_sigops_cost) const;
+    bool TestChunkBlockLimits(int64_t chunk_weight, uint64_t chunk_size, int64_t chunk_sigops_cost) const;
     /** Perform locktime checks on each transaction in a chunk:
       * This check should always succeed, and is here
       * only as an extra check in case of a bug */

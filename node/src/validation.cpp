@@ -4192,6 +4192,10 @@ static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& stat
     if (GetBlockWeight(block) > MAX_BLOCK_WEIGHT) {
         return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-blk-weight", strprintf("%s : weight limit failed", __func__));
     }
+    // SMOL: the size limit covers the witness data too, so it is checked at the same place.
+    if (::GetSerializeSize(TX_WITH_WITNESS(block)) > MAX_BLOCK_SERIALIZED_SIZE) {
+        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-blk-length", strprintf("%s : size limit failed", __func__));
+    }
 
     return true;
 }

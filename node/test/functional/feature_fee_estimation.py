@@ -12,7 +12,6 @@ import time
 
 from test_framework.messages import (
     COIN,
-    DEFAULT_BLOCK_RESERVED_WEIGHT,
     MAX_BLOCK_WEIGHT,
     WITNESS_SCALE_FACTOR,
 )
@@ -546,11 +545,17 @@ class EstimateFeeTest(BitcoinTestFramework):
         high_feerate = Decimal("0.004")
         self.broadcast_and_maybe_mine(node0, high_feerate, TXS_COUNT, 6, miner)
         self.log.info("Test estimatesmartfee returns block policy estimator estimate when mempool is higher")
-        # Add 10 large insane-feerate transactions enough to generate a block template
-        num_txs = 10
-        target_vsize = int(((MAX_BLOCK_WEIGHT - DEFAULT_BLOCK_RESERVED_WEIGHT) / WITNESS_SCALE_FACTOR) / num_txs)
-        utxos = [self.wallet.get_utxo(confirmed_only=True) for _ in range(num_txs)]
-        insane_feerate = Decimal("0.01")
+        # Add large insane-feerate transactions, enough to generate a block template
+        # SMOL: transactions stay below the standard size limit, so filling 3/4 of the
+        # 80M block weight takes 160 of them, each spending its own coin.
+        num_txs = 160
+        target_vsize = 99_800
+        coins = self.wallet.send_self_transfer_multi(
+            from_node=node0, utxos_to_spend=[self.wallet.get_utxo(confirmed_only=True) for _ in range(4)],
+            num_outputs=2 * num_txs)["new_utxos"]
+        self.generate(node0, 1)
+        utxos = coins[:num_txs]
+        insane_feerate = Decimal("0.006")
         self.send_transactions(utxos, insane_feerate, target_vsize)
         estimate_after_spike = node0.estimatesmartfee(1, "economical", {"verbosity": 2, "fee_rate_estimator": "auto"})
         assert_equal(len(estimate_after_spike["mempool_health_statistics"]), 6)
@@ -570,7 +575,7 @@ class EstimateFeeTest(BitcoinTestFramework):
         self.generate(node0, 1, sync_fun=lambda: None)
         assert_equal(node0.getmempoolinfo()['size'], 0)
         low_feerate = Decimal("0.00004")
-        low_utxos = [self.wallet.get_utxo(confirmed_only=True) for _ in range(num_txs)]
+        low_utxos = coins[num_txs:]
         self.send_transactions(low_utxos, low_feerate, target_vsize)
         lower_estimate = node0.estimatesmartfee(1, "economical", {"fee_rate_estimator": "auto"})
         verify_estimate_response(lower_estimate, low_feerate, [])

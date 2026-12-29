@@ -374,10 +374,12 @@ class FullBlockTest(BitcoinTestFramework):
         tx.vout = [CTxOut(0, script_output)]
         b24 = self.update_block(24, [tx])
         assert_equal(b24.get_weight(), MAX_BLOCK_WEIGHT + 1 * 4)
-        self.send_blocks([b24], success=False, reject_reason='bad-blk-length', reconnect=True)
+        # SMOL: one byte over the block size limit is also over the network message
+        # limit, so such a block can only be handed to the node through RPC.
+        assert_equal(self.nodes[0].submitblock(b24.serialize().hex()), 'bad-blk-length')
 
         b25 = self.next_block(25, spend=out[7])
-        self.send_blocks([b25], False)
+        assert_equal(self.nodes[0].submitblock(b25.serialize().hex()), 'prev-blk-not-found')
 
         # Create blocks with a coinbase input script size out of range
         #     genesis -> b1 (0) -> b2 (1) -> b5 (2) -> b6  (3)
@@ -941,12 +943,14 @@ class FullBlockTest(BitcoinTestFramework):
         tx = CTransaction()
 
         # use canonical serialization to calculate size
-        script_length = (MAX_BLOCK_WEIGHT - 4 * len(b64a.normal_serialize()) - 276) // 4
+        # SMOL: the bloated block must still fit in a network message, whose limit is
+        # the block size limit, so the canonical block is 8 bytes short of the maximum.
+        script_length = (MAX_BLOCK_WEIGHT - 4 * len(b64a.normal_serialize()) - 276) // 4 - 8
         script_output = CScript([b'\x00' * script_length])
         tx.vout.append(CTxOut(0, script_output))
         tx.vin.append(CTxIn(COutPoint(b64a.vtx[1].txid_int, 0)))
         b64a = self.update_block("64a", [tx])
-        assert_equal(b64a.get_weight(), MAX_BLOCK_WEIGHT + 8 * 4)
+        assert_equal(b64a.get_weight(), MAX_BLOCK_WEIGHT)
         self.send_blocks([b64a], success=False, reject_reason='non-canonical ReadCompactSize()')
 
         # bitcoind doesn't disconnect us for sending a bloated block, but if we subsequently
@@ -960,7 +964,7 @@ class FullBlockTest(BitcoinTestFramework):
         b64 = CBlock(b64a)
         b64.vtx = copy.deepcopy(b64a.vtx)
         assert_equal(b64.hash_hex, b64a.hash_hex)
-        assert_equal(b64.get_weight(), MAX_BLOCK_WEIGHT)
+        assert_equal(b64.get_weight(), MAX_BLOCK_WEIGHT - 8 * 4)
         self.blocks[64] = b64
         b64 = self.update_block(64, [])
         self.send_blocks([b64], True)
@@ -1295,17 +1299,19 @@ class FullBlockTest(BitcoinTestFramework):
         if not self.options.skip_reorg:
             self.log.info("Test a re-org of one week's worth of blocks (1088 blocks)")
             LARGE_REORG_SIZE = 1088
+            # SMOL: 1 MB per block, not the maximum, or this test would write 20 GB.
+            reorg_block_weight = 4_000_000
             blocks = []
             spend = out[32]
             for i in range(89, LARGE_REORG_SIZE + 89):
                 b = self.next_block(i, spend)
                 tx = CTransaction()
-                script_length = (MAX_BLOCK_WEIGHT - b.get_weight() - 276) // 4
+                script_length = (reorg_block_weight - b.get_weight() - 276) // 4
                 script_output = CScript([b'\x00' * script_length])
                 tx.vout.append(CTxOut(0, script_output))
                 tx.vin.append(CTxIn(COutPoint(b.vtx[1].txid_int, 0)))
                 b = self.update_block(i, [tx])
-                assert_equal(b.get_weight(), MAX_BLOCK_WEIGHT)
+                assert_equal(b.get_weight(), reorg_block_weight)
                 blocks.append(b)
                 self.save_spendable_output()
                 spend = self.get_spendable_output()

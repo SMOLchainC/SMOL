@@ -90,8 +90,16 @@ void TestBIP324PacketVector(
 
     // Verify ciphertext. Note that the test vectors specify either out_ciphertext (for short
     // messages) or out_ciphertext_endswith (for long messages), so only check the relevant one.
+    // SMOL sends the length on 4 bytes where BIP324, and therefore these vectors, use 3. What follows
+    // the length does not depend on it, nor do the first 3 length bytes of the very first packet.
+    static constexpr size_t VECTOR_LENGTH_LEN{3};
     if (!out_ciphertext.empty()) {
-        BOOST_CHECK(out_ciphertext == ciphertext);
+        BOOST_CHECK(std::ranges::equal(std::span{out_ciphertext}.subspan(VECTOR_LENGTH_LEN),
+                                       std::span{ciphertext}.subspan(cipher.LENGTH_LEN)));
+        if (in_idx == 0) {
+            BOOST_CHECK(std::ranges::equal(std::span{out_ciphertext}.first(VECTOR_LENGTH_LEN),
+                                           std::span{ciphertext}.first(VECTOR_LENGTH_LEN)));
+        }
     } else {
         BOOST_CHECK(ciphertext.size() >= out_ciphertext_endswith.size());
         BOOST_CHECK(std::ranges::equal(out_ciphertext_endswith, std::span{ciphertext}.last(out_ciphertext_endswith.size())));
@@ -137,6 +145,8 @@ void TestBIP324PacketVector(
 
         // Decrypt length and resize ciphertext to accommodate.
         uint32_t dec_len = dec_cipher.DecryptLength(MakeByteSpan(to_decrypt).first(cipher.LENGTH_LEN));
+        // A damaged 4th length byte can announce gigabytes. The transport refuses such a length.
+        if (dec_len > MAX_SIZE) continue;
         to_decrypt.resize(dec_len + cipher.EXPANSION);
 
         // Construct copied (and possibly damaged) copy of aad.

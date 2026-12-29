@@ -1272,8 +1272,8 @@ bool V2Transport::ProcessReceivedPacketBytes() noexcept
         // In all but APP_READY state, we can wipe the decoded contents.
         if (m_recv_state != RecvState::APP_READY) ClearShrink(m_recv_decode_buffer);
     } else {
-        // We either have less than 3 bytes, so we don't know the packet's length yet, or more
-        // than 3 bytes but less than the packet's full ciphertext. Wait until those arrive.
+        // We either have less than LENGTH_LEN bytes, so we don't know the packet's length yet, or
+        // more than that but less than the packet's full ciphertext. Wait until those arrive.
     }
     return true;
 }
@@ -1310,7 +1310,7 @@ size_t V2Transport::GetMaxBytesToProcess() noexcept
             return BIP324Cipher::LENGTH_LEN - m_recv_buffer.size();
         } else {
             // Note that BIP324Cipher::EXPANSION is the total difference between contents size
-            // and encoded packet size, which includes the 3 bytes due to the packet length.
+            // and encoded packet size, which includes the LENGTH_LEN bytes of the packet length.
             // When transitioning from receiving the packet length to receiving its ciphertext,
             // the encrypted packet length is left in the receive buffer.
             return BIP324Cipher::EXPANSION + m_recv_len - m_recv_buffer.size();
