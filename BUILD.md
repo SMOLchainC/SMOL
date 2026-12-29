@@ -62,6 +62,8 @@ CC_x86_64_unknown_linux_musl=musl-gcc cargo build --release --locked --target x8
   [packaging/windows](packaging/windows) (with Windows line endings), `LICENSE.txt` (a copy of
   [node/COPYING](node/COPYING)) and `THIRD-PARTY.txt` (the licenses of the libraries) in one folder,
   then, with [NSIS](https://nsis.sourceforge.io):
-  `makensis -DVERSION=0.1.0 -DSOURCE=<folder> -DOUTPUT=<folder>/SMOL-setup.exe packaging/windows/smol.nsi`
+  `makensis -DVERSION=0.1.1 -DSOURCE=<folder> -DOUTPUT=<folder>/SMOL-setup.exe packaging/windows/smol.nsi`
 - Linux archive: the same programs with [packaging/linux](packaging/linux), `LICENSE.txt` and
   `THIRD-PARTY.txt`, in a `tar.gz`.
+- Wallet only (`.zip` for Windows, `.tar.gz` for Linux): `smolw`, [packaging/smolw/README.txt](packaging/smolw/README.txt),
+  `LICENSE.txt` (a copy of [LICENSE](LICENSE)) and `THIRD-PARTY.txt`.

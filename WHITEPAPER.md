@@ -71,7 +71,7 @@ If every block were full, the chain would grow by about 2.9 GB per day (about 1 
 
 **Difficulty** is adjusted at every block with an exponential rule that measures how far the chain is ahead of or behind its schedule, so that it does not stall when miners leave.
 
-**Software.** A node (`smold`, `smol-cli`), a wallet used from the command line or as a desktop application for Windows, Linux and macOS, and a separate miner, `smol-miner`, which requests work from the node and returns solved blocks.
+**Software.** A node (`smold`, `smol-cli`), a wallet used from the command line or as a desktop application for Windows and Linux, and a separate miner, `smol-miner`, which requests work from the node and returns solved blocks.
 
 ## 6. Issuance
 

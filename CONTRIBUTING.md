@@ -5,8 +5,7 @@ SMOL is in early development. The source is in [`node/`](node/), [`wallet/`](wal
 ## Where help is needed
 
 - Review of the consensus changes and of the ML-DSA code
-- Wallet: review `smolw`, then a desktop application for Windows, Linux and macOS
-- macOS build and tests
+- Wallet: review `smolw`, then a desktop application for Windows and Linux
 - RandomX proof of work and per-block difficulty adjustment
 - The miner, `smol-miner` (Rust)
 - Test networks with several nodes
