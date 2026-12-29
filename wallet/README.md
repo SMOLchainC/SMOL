@@ -26,8 +26,7 @@ cargo test
 cargo build --release
 ```
 
-The program is `target/release/smolw` (`smolw.exe` on Windows). Windows and Linux are tested,
-macOS not yet.
+The program is `target/release/smolw` (`smolw.exe` on Windows). Tested on Windows and Linux.
 
 ## Use
 
@@ -46,6 +45,7 @@ smolw restore                 # rebuild a wallet from its words
 
 `smolw --help` lists the options. By default the wallet file is in your user folder and the node is
 the one of this computer, found through its cookie file (`--datadir`, `--cookie`, `--rpc`).
+On Windows, double-clicking `smolw.exe` opens a `smolw>` prompt that takes these commands.
 
 ## Try it without any value
 

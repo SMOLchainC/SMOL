@@ -51,9 +51,8 @@ struct Options {
     words: Vec<String>,
 }
 
-fn options() -> Result<Options> {
+fn options(mut args: impl Iterator<Item = String>) -> Result<Options> {
     let mut options = Options::default();
-    let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
         match arg.as_str() {
@@ -209,8 +208,7 @@ fn date(time: u64) -> String {
     )
 }
 
-fn run() -> Result<()> {
-    let options = options()?;
+fn run(options: Options) -> Result<()> {
     let path = options.file.clone().unwrap_or_else(default_wallet);
     let words: Vec<&str> = options.words.iter().map(String::as_str).collect();
     // The main network is not open yet.
@@ -350,8 +348,54 @@ fn run() -> Result<()> {
     Ok(())
 }
 
+/// Double-clicked in the file explorer: alone in its console, which would close at once.
+#[cfg(windows)]
+fn double_clicked() -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetConsoleProcessList(processes: *mut u32, count: u32) -> u32;
+    }
+    let mut processes = [0u32; 2];
+    // SAFETY: the list holds the two entries announced.
+    unsafe { GetConsoleProcessList(processes.as_mut_ptr(), 2) == 1 }
+}
+
+#[cfg(not(windows))]
+fn double_clicked() -> bool {
+    false
+}
+
+/// A prompt that runs the commands typed, until "exit" or the end of the input.
+fn prompt() {
+    print!("{HELP}");
+    println!(
+        "\nType a command and press Enter, for example: create, balance, address. exit closes."
+    );
+    loop {
+        print!("\nsmolw> ");
+        let _ = std::io::stdout().flush();
+        let Ok(line) = read_line() else { break };
+        let mut words: Vec<String> = line.split_whitespace().map(String::from).collect();
+        if words.first().is_some_and(|w| w == "smolw") {
+            words.remove(0);
+        }
+        match words.first().map(String::as_str) {
+            None => continue,
+            Some("exit" | "quit") => break,
+            _ => {}
+        }
+        if let Err(error) = options(words.into_iter()).and_then(run) {
+            println!("error: {error}");
+        }
+    }
+}
+
 fn main() {
-    if let Err(error) = run() {
+    if std::env::args().len() == 1 && double_clicked() {
+        prompt();
+        return;
+    }
+    if let Err(error) = options(std::env::args().skip(1)).and_then(run) {
         eprintln!("error: {error}");
         std::process::exit(1);
     }
