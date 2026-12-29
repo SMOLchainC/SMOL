@@ -15,7 +15,7 @@ BEGIN
         BLOCK "040904E4" // U.S. English - multilingual (hex)
         BEGIN
             VALUE "CompanyName",        CLIENT_NAME " project"
-            VALUE "FileDescription",    "smol-util (CLI Bitcoin utility)"
+            VALUE "FileDescription",    "smol-util (command-line utility)"
             VALUE "FileVersion",        CLIENT_VERSION_STRING
             VALUE "InternalName",       "smol-util"
             VALUE "LegalCopyright",     COPYRIGHT_STR

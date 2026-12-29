@@ -1182,6 +1182,13 @@ bool AppInitParameterInteraction(const ArgsManager& args)
         }
     }
 
+#ifdef SMOL_MAINNET_CLOSED
+    // Released before the network opens: coins mined now would be lost when its rules are final.
+    if (chainparams.GetChainType() == ChainType::MAIN) {
+        return InitError(Untranslated("The SMOL main network is not open yet. Start with -testnet4 (test coins) or -regtest (local tests)."));
+    }
+#endif
+
     // Prevent setting deployment parameters on mainnet.
     if (chainparams.GetChainType() == ChainType::MAIN) {
         if (args.IsArgSet("-testactivationheight")) {
